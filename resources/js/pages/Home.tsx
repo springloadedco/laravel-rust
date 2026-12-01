@@ -42,10 +42,10 @@ function WhereItRuns({ reading }: { reading: Reading }) {
             <h2>{compute ? `${compute.cpus} vCPU and ${compute.memory} MiB on Laravel Cloud` : 'One process'}</h2>
 
             <p className="lived">
-                Holding <strong>{count(load.open)}</strong> {load.open === 1 ? 'request' : 'requests'} open right now
+                <strong>{count(load.open)}</strong> live {load.open === 1 ? 'connection' : 'connections'} right now
                 {compute && (
                     <>
-                        , of the <strong>{count(IN_FLIGHT_PER_VCPU * compute.cpus)}</strong> Laravel Cloud counts this replica good for
+                        . Laravel Cloud rates this server for <strong>{count(IN_FLIGHT_PER_VCPU * compute.cpus)}</strong> at once
                     </>
                 )}
                 .
@@ -97,7 +97,7 @@ function WhereItRuns({ reading }: { reading: Reading }) {
                         <dd>{count(load.busiest)} requests</dd>
                     </div>
                     <div>
-                        <dt>Most open at once</dt>
+                        <dt>Most connections at once</dt>
                         <dd>{count(load.mostOpen)}</dd>
                     </div>
                     <div>
@@ -108,10 +108,10 @@ function WhereItRuns({ reading }: { reading: Reading }) {
             </div>
 
             <p className="note">
-                Open requests are pages holding an event stream and games holding a WebSocket, plus any request being answered. Laravel Cloud
-                scales a Laravel Rust app on requests in flight and,{' '}
-                <a href={COMPUTE_DOCS}>from its own load tests</a>, counts {IN_FLIGHT_PER_VCPU} for each vCPU. Requests and CPU time are this
-                process's own count, CPU from Linux's /proc, including the servers it starts for single visits.
+                A live connection is a page getting updates as they happen, like this one, or a game being played, plus any request being
+                answered. Laravel Cloud adds servers when an app holds more than {IN_FLIGHT_PER_VCPU} of them for each vCPU, a number{' '}
+                <a href={COMPUTE_DOCS}>from its own load tests</a> of Laravel Rust. Autoscaling is off here, so this server is the only one.
+                Requests and CPU are counted by this process, CPU from Linux's /proc, including the servers it starts for single visits.
             </p>
         </section>
     )
