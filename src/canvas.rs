@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::sse::{Event, EventStream};
 use laravel::http::{Json, Request};
 use laravel::inertia::{self, Page, props};
@@ -160,6 +161,15 @@ fn stats() -> serde_json::Value {
 
 pub async fn show() -> Page {
     let started = Instant::now();
+    head::merge(
+        Head::new()
+            .exact_title("Pixel canvas · Laravel for Rust")
+            .og_title("Pixel canvas: paint together, live")
+            .description("One canvas everyone paints on at once. Every viewer holds one open request, so strokes arrive the moment they're painted.")
+            .canonical()
+            .meta("og:url", laravel::url::to("/canvas"))
+            .og_image(OgImage::new("/pixel-canvas.png").mime(ImageType::Png).size(1200, 630).alt("A pixel crab, elephant, sun and hearts painted around the Laravel logo")),
+    );
     CANVAS.requests.fetch_add(1, Ordering::Relaxed);
     let pixels = hex(&CANVAS.pixels.lock().unwrap());
 

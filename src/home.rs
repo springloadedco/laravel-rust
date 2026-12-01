@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
-use laravel::head::{self, Head, OgImage, TwitterCard};
+use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::sse::{Event, EventStream};
 use laravel::inertia::{self, Page, props};
 use serde_json::{Value, json};
@@ -61,10 +61,11 @@ pub async fn show() -> Page {
     head::merge(
         Head::new()
             .exact_title("Laravel for Rust, live · Springloaded")
-            .description("Things PHP can't do, built on Laravel for Rust and running in one small process.")
+            .og_title("Laravel for Rust, live")
+            .description("Five live exhibits of Laravel doing in Rust what it can't do in PHP: a server for every visit, a shared sand world, two multiplayer games and a pixel canvas. One small process runs them all.")
             .canonical()
-            .og_image(OgImage::new("/gallery.png").size(1200, 630).alt("A gallery of live Laravel for Rust exhibits"))
-            .twitter_card(TwitterCard::SummaryLargeImage),
+            .meta("og:url", laravel::url::to("/"))
+            .og_image(OgImage::new("/gallery.png").mime(ImageType::Png).size(1200, 630).alt("Laravel for Rust, live: five exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
     );
 
     inertia::render("Home", props! { "reading" => reading() })

@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::Body;
 use axum::http::{HeaderName, StatusCode, header};
-use laravel::head::{self, Head, OgImage, TwitterCard};
+use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::sse::{Event, EventStream};
 use laravel::http::{Json, Request, Response, client};
 use laravel::inertia::{self, props};
@@ -142,10 +142,11 @@ fn describe() {
     head::merge(
         Head::new()
             .exact_title("A server just for you · Laravel for Rust")
-            .description("Every visit to this page boots a whole new Laravel server, which answers one request and is gone.")
+            .og_title("A server just for you")
+            .description("Every visit boots a whole new Laravel server. It renders your page, then exits. See how long yours lived.")
             .canonical()
-            .og_image(OgImage::new("/a-server-just-for-you.png").size(1200, 630).alt("The birth certificate of a server that lived for a few milliseconds"))
-            .twitter_card(TwitterCard::SummaryLargeImage),
+            .meta("og:url", laravel::url::to("/server"))
+            .og_image(OgImage::new("/a-server-just-for-you.png").mime(ImageType::Png).size(1200, 630).alt("A certificate of birth and death: Server #1 lived 13.97 ms and served one person")),
     );
 }
 

@@ -15,7 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
 use futures_util::{SinkExt as _, StreamExt as _};
-use laravel::head::{self, Head, OgImage, TwitterCard};
+use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::Request;
 use laravel::inertia::{self, Page, props};
 use laravel::rate_limit::{self, Limit};
@@ -453,10 +453,11 @@ pub async fn show() -> Page {
     head::merge(
         Head::new()
             .exact_title("Crab Tag · Laravel for Rust")
-            .description("A multiplayer game of tag that runs in one Laravel for Rust process. Don't get pinched.")
+            .og_title("Crab Tag: don't get pinched")
+            .description("Multiplayer tag in your browser, no sign-up. Crabs chase elephants, and one Laravel for Rust process moves everyone 60 times a second.")
             .canonical()
-            .og_image(OgImage::new("/crab-tag.png").size(1200, 630).alt("Crabs chasing artisans around an arena"))
-            .twitter_card(TwitterCard::SummaryLargeImage),
+            .meta("og:url", laravel::url::to("/tag"))
+            .og_image(OgImage::new("/crab-tag.png").mime(ImageType::Png).size(1200, 630).alt("Crabs chasing elephants around the Crab Tag arena")),
     );
 
     inertia::render("Game", props! { "maxName" => MAX_NAME, "summary" => summary })

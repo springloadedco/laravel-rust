@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use laravel::head::{self, Head, OgImage, TwitterCard};
+use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::sse::{Event, EventStream};
 use laravel::http::{NoContent, Request};
 use laravel::inertia::{self, Page, props};
@@ -115,10 +115,11 @@ pub async fn show() -> Page {
     head::merge(
         Head::new()
             .exact_title("Sand · Laravel for Rust")
-            .description("One world of falling sand that everyone pours into. The server and your browser run the same Rust.")
+            .og_title("Sand: one world everyone pours into")
+            .description("Pour sand, water and lava into one shared world. The server and your browser step it with the same Rust, 60 times a second.")
             .canonical()
-            .og_image(OgImage::new("/sand.png").size(1200, 630).alt("Sand, water, and lava piled around the Laravel logo"))
-            .twitter_card(TwitterCard::SummaryLargeImage),
+            .meta("og:url", laravel::url::to("/sand"))
+            .og_image(OgImage::new("/sand.png").mime(ImageType::Png).size(1200, 630).alt("Streams of sand, water and lava spilling around the Laravel logo")),
     );
 
     inertia::render("Sand", props! { "width" => WIDTH, "height" => HEIGHT })

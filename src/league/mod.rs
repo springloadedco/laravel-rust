@@ -15,7 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
 use futures_util::{SinkExt as _, StreamExt as _};
-use laravel::head::{self, Head, OgImage, TwitterCard};
+use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::Request;
 use laravel::inertia::{self, Page, props};
 use laravel::rate_limit::{self, Limit};
@@ -531,10 +531,11 @@ pub async fn show() -> Page {
     head::merge(
         Head::new()
             .exact_title("Crate League · Laravel for Rust")
-            .description("Car soccer, three a side, PHP against Rust. One Laravel for Rust process runs every match.")
+            .og_title("Crate League: car soccer, PHP vs Rust")
+            .description("Three-a-side car soccer in your browser. Pick PHP or Rust. The rules run on the server and, as WebAssembly, on your device.")
             .canonical()
-            .og_image(OgImage::new("/crate-league.png").size(1200, 630).alt("Cars chasing a ball toward a goal"))
-            .twitter_card(TwitterCard::SummaryLargeImage),
+            .meta("og:url", laravel::url::to("/league"))
+            .og_image(OgImage::new("/crate-league.png").mime(ImageType::Png).size(1200, 630).alt("Kickoff in Crate League, with PHP's half of the pitch in gray and Rust's in blossom")),
     );
 
     inertia::render("League", props! { "maxName" => MAX_NAME, "summary" => summary })

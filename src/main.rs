@@ -1,5 +1,6 @@
 use std::process::ExitCode;
 
+use laravel::head::{Head, HeadConfig, Icon, ImageType, OgType, TwitterCard};
 use laravel::http::{MiddlewareConfig, Request};
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
@@ -51,6 +52,21 @@ fn middleware(middleware: &mut MiddlewareConfig) {
     });
 }
 
+/// What every page shares when it's linked on X, LinkedIn or Slack. Each page adds its own title,
+/// description and card image (public/*.png, 1200 × 630).
+fn head(head: &mut HeadConfig) {
+    head.defaults(
+        Head::new()
+            .og_site_name("Laravel for Rust · Springloaded")
+            .og_type(OgType::Website)
+            .og_locale("en_US")
+            .twitter_card(TwitterCard::SummaryLargeImage)
+            .icon(Icon::new("/favicon.svg").mime(ImageType::Svg))
+            .icon(Icon::new("/favicon.ico").sizes("48x48"))
+            .apple_touch_icon(Icon::new("/apple-touch-icon.png").sizes("180x180")),
+    );
+}
+
 fn main() -> ExitCode {
     servers::begin();
 
@@ -60,6 +76,7 @@ fn main() -> ExitCode {
             servers::routed();
         })
         .with_middleware(|config, _| middleware(config))
+        .with_head(|config, _| head(config))
         .booted(|_| async {
             home::begin();
             servers::warm();
