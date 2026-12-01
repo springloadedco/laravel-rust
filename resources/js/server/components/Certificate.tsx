@@ -1,3 +1,5 @@
+import { router } from '@inertiajs/react'
+
 import { count, milliseconds } from '../../exhibits/format'
 import { Life, Server } from '../types'
 
@@ -70,7 +72,7 @@ export function Certificate({ server, life, isLifeMissing }: Props) {
             {!life && <p className="note">{isLifeMissing ? 'The host has no record of how it ended.' : 'Asking the host how it ended…'}</p>}
 
             <div className="actions">
-                <button className="primary" onClick={() => location.reload()}>
+                <button className="primary" onClick={() => router.reload()}>
                     Boot another
                 </button>
                 {life && (

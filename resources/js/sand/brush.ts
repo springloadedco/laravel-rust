@@ -3,7 +3,7 @@ const SEND_EVERY = 50
 /** A path is sent early once it passes through this many cells. The server takes 64. */
 const MAX_POINTS = 48
 
-export type Tool = { element: number; radius: number }
+export type Tool = { element: number; radius: number; color: string }
 
 /** Turns fingers and the mouse on the canvas into paths of cells, and sends them to the server. */
 export class Brush {
@@ -11,10 +11,12 @@ export class Brush {
     private paths = new Map<number, number[]>()
     private timer: ReturnType<typeof setInterval>
 
+    /** `onMark` hears about each dot and line as the pointer makes it, before the server does. */
     constructor(
         private canvas: HTMLCanvasElement,
         private size: { width: number; height: number },
         private tool: () => Tool,
+        private onMark: (path: number[], tool: Tool) => void,
     ) {
         canvas.addEventListener('pointerdown', this.down)
         canvas.addEventListener('pointermove', this.move)
@@ -56,9 +58,11 @@ export class Brush {
         if (!path) return
 
         const [x, y] = this.cell(event)
-        if (path.at(-2) === x && path.at(-1) === y) return
+        const [fromX, fromY] = path.slice(-2)
+        if (fromX === x && fromY === y) return
 
         path.push(x, y)
+        this.onMark([fromX, fromY, x, y], this.tool())
         if (path.length >= MAX_POINTS * 2) this.send(event.pointerId)
     }
 
@@ -74,13 +78,16 @@ export class Brush {
         const path = this.paths.get(pointer)
         if (!path) return
 
+        const { element, radius } = this.tool()
         this.paths.set(pointer, path.slice(-2))
+        // A pointer that hasn't moved is still pouring where it is...
+        if (path.length === 2) this.onMark(path, this.tool())
 
         // A stroke that doesn't arrive is one fewer on everyone's canvas, this one included...
         fetch('/api/sand/strokes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ ...this.tool(), path }),
+            body: JSON.stringify({ element, radius, path }),
         }).catch(() => {})
     }
 }

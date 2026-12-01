@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useState } from 'react'
 
 import { ExhibitLayout } from '../exhibits/ExhibitLayout'
@@ -71,7 +72,7 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
     useEventStream<{ reading: Reading }>('/here', { reading: setReading })
 
     return (
-        <ExhibitLayout isGallery>
+        <ExhibitLayout title="Laravel for Rust, live · Springloaded" isGallery>
             <header className="hero">
                 <h1>Laravel for Rust, live</h1>
                 <p>
@@ -88,12 +89,12 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
             <ul className="cards">
                 {exhibits(reading).map((exhibit) => (
                     <li key={exhibit.href}>
-                        <a className="card" href={exhibit.href}>
+                        <Link className="card" href={exhibit.href}>
                             <span className="eyebrow">{exhibit.shows}</span>
                             <h2>{exhibit.title}</h2>
                             <p>{exhibit.text}</p>
                             <span className="now">{exhibit.now}</span>
-                        </a>
+                        </Link>
                     </li>
                 ))}
             </ul>

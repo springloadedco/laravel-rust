@@ -1,8 +1,10 @@
+import { Head, Link } from '@inertiajs/react'
 import { CSSProperties, useRef, useState } from 'react'
 
-import { ExhibitLayout } from '../exhibits/ExhibitLayout'
+import css from '../../css/sand.css?inline'
 import { count } from '../exhibits/format'
-import { clock } from '../game/links'
+import { Credit } from '../game/components/Credit'
+import { SPRINGLOADED, clock } from '../game/links'
 import { useSand } from '../sand/useSand'
 
 /** What a brush can pour, by the numbers in sand/src/lib.rs, in the colors it draws them. */
@@ -17,84 +19,131 @@ const ELEMENTS = [
 ]
 
 const SIZES = [
-    { radius: 3, name: 'Fine', dot: '6px' },
-    { radius: 6, name: 'Medium', dot: '11px' },
-    { radius: 12, name: 'Wide', dot: '18px' },
+    { radius: 3, name: 'Fine brush', dot: '8px' },
+    { radius: 6, name: 'Medium brush', dot: '15px' },
+    { radius: 12, name: 'Wide brush', dot: '24px' },
 ]
 
-export default function SandPage({ cells }: { cells: number }) {
-    const canvas = useRef<HTMLCanvasElement>(null)
-    const [element, setElement] = useState(ELEMENTS[0].element)
+/** The countdown to gravity turning over is marked from this many seconds out. */
+const SOON = 10
+
+type Props = { width: number; height: number }
+
+export default function SandPage({ width, height }: Props) {
+    const world = useRef<HTMLCanvasElement>(null)
+    const ghost = useRef<HTMLCanvasElement>(null)
+    const about = useRef<HTMLDialogElement>(null)
+    const [chosen, setChosen] = useState(ELEMENTS[0])
     const [radius, setRadius] = useState(SIZES[1].radius)
-    const { hud, hasFailed } = useSand(canvas, { element, radius })
+    const { hud, hasFailed, hasPoured } = useSand(world, ghost, { element: chosen.element, radius, color: chosen.color })
+    const live = hud?.status === 'live' ? hud : null
 
     return (
-        <ExhibitLayout>
-            <header className="sand-header">
+        <div className="sand">
+            <Head title="Sand · Laravel for Rust" />
+            <style>{css}</style>
+
+            <nav className="sand-nav">
+                <Link href="/">← All exhibits</Link>
                 <h1>Sand</h1>
-                <p>One world. Everyone pours into it.</p>
-            </header>
+                <a href={SPRINGLOADED}>Springloaded</a>
+            </nav>
 
             <div className="sand-stage">
-                <canvas ref={canvas} aria-label="The shared world of sand. Drag to pour." />
-                {hasFailed && <p className="sand-veil">This browser couldn't load the world's rules.</p>}
-                {!hasFailed && hud?.status !== 'live' && (
-                    <p className="sand-veil">{hud?.status === 'reconnecting' ? 'Getting the world again…' : 'Loading the world…'}</p>
-                )}
+                <div className="sand-world" style={{ '--aspect': width / height } as CSSProperties}>
+                    <canvas ref={world} aria-label="A world of sand that everyone here shares. Drag to pour." />
+                    <canvas ref={ghost} className="sand-ghost" aria-hidden="true" />
+
+                    {live && (
+                        <>
+                            <p className="sand-chip is-here">
+                                <strong>{count(live.here)}</strong> here
+                            </p>
+                            <p className={live.secondsToFlip <= SOON ? 'sand-chip is-flip is-soon' : 'sand-chip is-flip'}>
+                                Gravity flips in <strong>{clock(live.secondsToFlip)}</strong>
+                            </p>
+                            <p className="sand-chip is-sync">
+                                In step with the server · <strong>{count(live.checks)}</strong> {live.checks === 1 ? 'check' : 'checks'}
+                            </p>
+                            {!hasPoured && <p className="sand-hint">Drag to pour</p>}
+                        </>
+                    )}
+
+                    {hasFailed && <p className="sand-veil">This browser couldn't load the world's rules.</p>}
+                    {!hasFailed && !live && (
+                        <p className="sand-veil">{hud?.status === 'reconnecting' ? 'Getting the world again…' : 'Loading the world…'}</p>
+                    )}
+                </div>
             </div>
 
-            <div className="tools" role="group" aria-label="What to pour">
-                {ELEMENTS.map((choice) => (
-                    <button
-                        key={choice.element}
-                        className="tool"
-                        style={{ '--swatch': choice.color } as CSSProperties}
-                        aria-pressed={choice.element === element}
-                        onClick={() => setElement(choice.element)}
-                    >
-                        {choice.name}
+            <div className="sand-tools">
+                <div className="sand-elements" role="group" aria-label="What to pour">
+                    {ELEMENTS.map((choice) => (
+                        <button
+                            key={choice.element}
+                            className="sand-element"
+                            style={{ '--swatch': choice.color } as CSSProperties}
+                            aria-pressed={choice === chosen}
+                            onClick={() => setChosen(choice)}
+                        >
+                            {choice.name}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="sand-row">
+                    <div className="sand-sizes" role="group" aria-label="Brush size">
+                        {SIZES.map((size) => (
+                            <button
+                                key={size.radius}
+                                className="sand-size"
+                                style={{ '--dot': size.dot } as CSSProperties}
+                                aria-label={size.name}
+                                aria-pressed={size.radius === radius}
+                                onClick={() => setRadius(size.radius)}
+                            />
+                        ))}
+                    </div>
+
+                    <button className="sand-about" onClick={() => about.current?.showModal()}>
+                        How it works
                     </button>
-                ))}
+                </div>
             </div>
 
-            <div className="tools" role="group" aria-label="Brush size">
-                {SIZES.map((size) => (
-                    <button
-                        key={size.radius}
-                        className="tool is-size"
-                        style={{ '--dot': size.dot } as CSSProperties}
-                        aria-pressed={size.radius === radius}
-                        onClick={() => setRadius(size.radius)}
-                    >
-                        {size.name}
-                    </button>
-                ))}
-            </div>
-
-            {hud && hud.status === 'live' && (
-                <p className="sand-status">
-                    <span>
-                        <strong>{count(hud.here)}</strong> here
-                    </span>
-                    <span>
-                        Gravity turns {hud.isUpsideDown ? 'back' : 'over'} in <strong>{clock(hud.secondsToFlip)}</strong>
-                    </span>
-                    <span>
-                        Matched the server <strong>{count(hud.checks)}</strong> {hud.checks === 1 ? 'time' : 'times'}
-                    </span>
+            <dialog ref={about} className="sand-dialog" aria-labelledby="sand-about-title">
+                <h2 id="sand-about-title">One world, stepped twice</h2>
+                <p>
+                    Everyone here pours into the same world. The server steps all {count(width * height)} cells 60 times a second.
+                    Your browser steps its own copy with the same Rust, built as WebAssembly, so only strokes cross the network.
+                    Once a second the two compare a hash of the world.
                 </p>
-            )}
-
-            <p className="explain">
-                The server steps all {count(cells)} cells 60 times a second. Your browser steps its own copy with the same Rust,
-                built as WebAssembly, so only strokes cross the network. Once a second the two compare notes.
-                {hud && hud.stepMicros > 0 && (
-                    <>
-                        {' '}
-                        A step takes this device <strong>{(hud.stepMicros / 1000).toFixed(2)} ms</strong>.
-                    </>
+                {live && (
+                    <p>
+                        Every {live.flipSeconds} seconds gravity turns over, and the walls people drew turn to sand.
+                    </p>
                 )}
-            </p>
-        </ExhibitLayout>
+                {live && live.stepMicros > 0 && (
+                    <dl>
+                        <div>
+                            <dt>A step on this device</dt>
+                            <dd>{(live.stepMicros / 1000).toFixed(2)} ms</dd>
+                        </div>
+                        <div>
+                            <dt>The server's slowest step this second</dt>
+                            <dd>{(live.serverStepMicros / 1000).toFixed(2)} ms</dd>
+                        </div>
+                        <div>
+                            <dt>Times your world has matched the server's</dt>
+                            <dd>{count(live.checks)}</dd>
+                        </div>
+                    </dl>
+                )}
+                <Credit />
+                <form method="dialog">
+                    <button className="sand-close">Back to the sand</button>
+                </form>
+            </dialog>
+        </div>
     )
 }

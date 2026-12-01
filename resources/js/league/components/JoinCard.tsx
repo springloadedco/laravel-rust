@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { CSSProperties, FormEvent, useState } from 'react'
 
 import { Credit } from '../../game/components/Credit'
@@ -76,7 +77,7 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
 
             <LeagueStats stats={stats} />
             <Credit>
-                <a href="/">More exhibits</a>
+                <Link href="/">More exhibits</Link>
             </Credit>
         </section>
     )

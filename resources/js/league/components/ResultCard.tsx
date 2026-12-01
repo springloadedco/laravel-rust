@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { CSSProperties } from 'react'
 
 import { Credit } from '../../game/components/Credit'
@@ -48,7 +49,7 @@ export function ResultCard({ result, stats, ping, mySeat, secondsLeft }: Props) 
 
             <LeagueStats stats={stats} ping={ping} />
             <Credit>
-                <a href="/">More exhibits</a>
+                <Link href="/">More exhibits</Link>
             </Credit>
         </section>
     )

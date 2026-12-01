@@ -8,7 +8,7 @@ Five exhibits built on [Laravel for Rust](https://crates.io/crates/laravel-rust)
 - **Crate League** (`/league`): car soccer, three a side, PHP against Rust. Bots drive every seat nobody has taken, and a new match opens whenever the others are full.
 - **Pixel canvas** (`/canvas`): a canvas everyone paints on, over server-sent events.
 
-The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open.
+The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open. Links between the pages are Inertia visits, so moving between exhibits doesn't reload the document.
 
 ```sh
 cp .env.example .env
@@ -28,15 +28,16 @@ Measured with a release build on a 2-core sandbox, over 30 visits one after anot
 
 ## Sand
 
-The rules live in their own crate, `sand`, which uses whole numbers only and takes its randomness from the tick number, so a step comes out the same on every machine. The server steps one world of 129,600 cells 60 times a second. A page gets the whole world once, on a request that stays open, and after that only strokes and the ticks they were painted on. It steps its own copy with the same crate, built as a 25 KB WebAssembly module, and once a second compares a hash of its world with the server's. A page that falls out of step loads the world again.
+The rules live in their own crate, `sand`, which uses whole numbers only and takes its randomness from the tick number, so a step comes out the same on every machine. The server steps one world of 62,208 cells (216 by 288, the shape of a phone held upright) 60 times a second. A page gets the whole world once, on a request that stays open, and after that only strokes and the ticks they were painted on. It steps its own copy with the same crate, built as a 25 KB WebAssembly module, and once a second compares a hash of its world with the server's. A page that falls out of step loads the world again.
 
 - The rules and their tests: `sand/src/lib.rs`. What the page calls: `sand/src/wasm.rs`
 - The world, its event stream, and the strokes: `src/sand.rs`
 - The page: `resources/js/pages/Sand.tsx`. Its copy of the world: `resources/js/sand/world.ts`
+- The brush, and the mark it leaves under a finger until the stroke comes back from the server: `resources/js/sand/brush.ts`, `resources/js/sand/ghost.ts`
 
-The world looks after itself: taps run while it's nearly empty, the floor drains while it's nearly full, nothing paints over the logo, and every three minutes gravity turns over and the walls people drew turn to sand.
+A new world has dunes with water between them and the Laravel logo, which nothing paints over. The floor drains while the world is nearly full, and every 90 seconds gravity turns over and the walls people drew turn to sand.
 
-Two clients that implement the protocol apart from the page's code, one of them joining late, matched the server's hash 397 times out of 397 over 200 seconds, across a turn of gravity and 6,134 requests to paint. A step takes the server under 1 ms.
+Two clients that implement the protocol apart from the page's code, one of them joining late, matched the server's hash 196 times out of 196 over 100 seconds, across a turn of gravity and 3,134 requests to paint.
 
 The WebAssembly module is committed at `resources/js/sand/sim.wasm`, and `npm run build:sim` rebuilds it along with Crate League's.
 

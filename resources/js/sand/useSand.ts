@@ -1,16 +1,23 @@
 import { RefObject, useEffect, useRef, useState } from 'react'
 
 import { Brush, Tool } from './brush'
+import { Ghost } from './ghost'
 import { Sim } from './sim'
 import { Hud, SharedWorld } from './world'
 
 /** How often the page around the canvas redraws, in milliseconds. The canvas redraws every frame. */
 const HUD_INTERVAL = 250
 
-/** Runs the shared world on a canvas, painting with the tool given, and returns what the page around it shows. */
-export function useSand(canvas: RefObject<HTMLCanvasElement | null>, tool: Tool) {
+type Canvas = RefObject<HTMLCanvasElement | null>
+
+/**
+ * Runs the shared world on one canvas and shows strokes as they're made on another laid over it,
+ * painting with the tool given. Returns what the page around them shows.
+ */
+export function useSand(worldCanvas: Canvas, ghostCanvas: Canvas, tool: Tool) {
     const [hud, setHud] = useState<Hud | null>(null)
     const [hasFailed, setHasFailed] = useState(false)
+    const [hasPoured, setHasPoured] = useState(false)
     const current = useRef(tool)
     current.current = tool
 
@@ -22,14 +29,18 @@ export function useSand(canvas: RefObject<HTMLCanvasElement | null>, tool: Tool)
             .then((sim) => {
                 if (!isCurrent) return
 
-                const element = canvas.current!
-                element.width = sim.width
-                element.height = sim.height
-                const context = element.getContext('2d')!
+                const canvas = worldCanvas.current!
+                canvas.width = sim.width
+                canvas.height = sim.height
+                const context = canvas.getContext('2d')!
                 const image = context.createImageData(sim.width, sim.height)
 
                 const world = new SharedWorld(sim)
-                const brush = new Brush(element, sim, () => current.current)
+                const ghost = new Ghost(ghostCanvas.current!, sim)
+                const brush = new Brush(canvas, sim, () => current.current, (path, tool) => {
+                    ghost.add(path, tool)
+                    setHasPoured(true)
+                })
                 world.connect()
 
                 // A hidden page stops listening, and gets the world again when it's back...
@@ -47,6 +58,7 @@ export function useSand(canvas: RefObject<HTMLCanvasElement | null>, tool: Tool)
                         image.data.set(sim.pixels())
                         context.putImageData(image, 0, 0)
                     }
+                    ghost.draw(now)
                 })
 
                 stop = () => {
@@ -65,5 +77,5 @@ export function useSand(canvas: RefObject<HTMLCanvasElement | null>, tool: Tool)
         }
     }, [])
 
-    return { hud, hasFailed }
+    return { hud, hasFailed, hasPoured }
 }

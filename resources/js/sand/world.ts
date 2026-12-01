@@ -11,6 +11,8 @@ export type Hud = {
     checks: number
     reloads: number
     secondsToFlip: number
+    /** How often gravity turns over, in seconds. */
+    flipSeconds: number
     isUpsideDown: boolean
     serverStepMicros: number
     stepMicros: number
@@ -110,6 +112,7 @@ export class SharedWorld {
             checks: this.checks,
             reloads: this.reloads,
             secondsToFlip: (sim.flipTicks - (tick % sim.flipTicks)) / sim.ticksPerSecond,
+            flipSeconds: sim.flipTicks / sim.ticksPerSecond,
             isUpsideDown: this.hasWorld && sim.gravity < 0,
             serverStepMicros: this.serverStepMicros,
             stepMicros: Math.round(this.stepMicros),

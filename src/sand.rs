@@ -16,7 +16,7 @@ use laravel::http::sse::{Event, EventStream};
 use laravel::http::{NoContent, Request};
 use laravel::inertia::{self, Page, props};
 use laravel::rate_limit::{self, Limit};
-use sand_sim::{CELLS, Stroke, TICKS_PER_BEAT, TICKS_PER_SECOND, World};
+use sand_sim::{HEIGHT, Stroke, TICKS_PER_BEAT, TICKS_PER_SECOND, WIDTH, World};
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 use tokio::time::MissedTickBehavior;
@@ -121,7 +121,7 @@ pub async fn show() -> Page {
             .twitter_card(TwitterCard::SummaryLargeImage),
     );
 
-    inertia::render("Sand", props! { "cells" => CELLS })
+    inertia::render("Sand", props! { "width" => WIDTH, "height" => HEIGHT })
 }
 
 /// One fewer copy of the page is open when its stream ends.

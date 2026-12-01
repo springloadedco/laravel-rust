@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { FormEvent, useState } from 'react'
 
 import { Stats } from '../protocol'
@@ -58,7 +59,7 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
 
             <ServerStats stats={stats} />
             <Credit>
-                <a href="/">More exhibits</a>
+                <Link href="/">More exhibits</Link>
             </Credit>
         </section>
     )

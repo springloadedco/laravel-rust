@@ -88,7 +88,7 @@ struct Server {
 }
 
 /// What the page shows before its socket connects, refreshed every second.
-static SUMMARY: LazyLock<Mutex<Value>> = LazyLock::new(|| Mutex::new(json!({})));
+static SUMMARY: LazyLock<Mutex<Value>> = LazyLock::new(|| Mutex::new(Value::Null));
 
 /// The game's command channel. The first use starts the game.
 static GAME: LazyLock<mpsc::UnboundedSender<Command>> = LazyLock::new(|| {

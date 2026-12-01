@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 
 import { ExhibitLayout } from '../exhibits/ExhibitLayout'
@@ -53,16 +54,16 @@ function Born({ server }: { server: Server }) {
 
 export default function ServerPage({ server, failure }: Props) {
     return (
-        <ExhibitLayout>
+        <ExhibitLayout title="A server just for you · Laravel for Rust">
             {server ? (
-                <Born server={server} />
+                <Born key={`${server.number}-${server.pid}`} server={server} />
             ) : (
                 <section className="certificate">
                     <span className="eyebrow">No server this time</span>
                     <h1>A server just for you</h1>
                     <p className="lived">{failure}</p>
                     <div className="actions">
-                        <button className="primary" onClick={() => location.reload()}>
+                        <button className="primary" onClick={() => router.reload()}>
                             Try again
                         </button>
                     </div>

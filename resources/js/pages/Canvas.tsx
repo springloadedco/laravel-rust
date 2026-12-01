@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react'
+import { Head, Link } from '@inertiajs/react'
 import { FormEvent, useEffect, useRef, useState } from 'react'
 
 // PICO-8's palette, with Laravel red (#ff2d20) in place of its red. Index 0 is the background.
@@ -143,7 +143,7 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
         <main className="page">
             <Head title="Laravel for Rust" />
             <p className="eyebrow">
-                <a href="/">← All exhibits</a> · Laravel for Rust
+                <Link href="/">← All exhibits</Link> · Laravel for Rust
             </p>
             <p className="about">
                 Everyone on this page shares one canvas. Every pixel goes out instantly to every open browser,

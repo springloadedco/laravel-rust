@@ -8,15 +8,16 @@
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
-pub const WIDTH: usize = 360;
-pub const HEIGHT: usize = 360;
+/// The world is taller than it is wide, to fill a phone held upright.
+pub const WIDTH: usize = 216;
+pub const HEIGHT: usize = 288;
 pub const CELLS: usize = WIDTH * HEIGHT;
 pub const TICKS_PER_SECOND: u32 = 60;
 /// Strokes are painted on every tick that this divides, and at no other time. A page that has heard
 /// about one of those ticks knows everything that happens before the next.
 pub const TICKS_PER_BEAT: u32 = 2;
 /// Gravity turns over this often, and the walls people drew turn to sand.
-pub const FLIP_TICKS: u32 = 180 * TICKS_PER_SECOND;
+pub const FLIP_TICKS: u32 = 90 * TICKS_PER_SECOND;
 pub const MAX_RADIUS: u16 = 12;
 
 pub const EMPTY: u8 = 0;
@@ -34,8 +35,9 @@ pub const LOGO: u8 = 9;
 /// What a stroke may paint. `EMPTY` erases.
 pub const PAINTABLE: [u8; 7] = [EMPTY, WALL, SAND, WATER, PLANT, FIRE, LAVA];
 
-/// Taps run while less of the world than this is loose material, and the floor drains above it.
-const TAPS_BELOW: usize = CELLS / 10;
+/// How high the water lies between the dunes of a new world.
+const DUNE_WATER: usize = 32;
+/// The floor drains while more of the world than this is loose material.
 const DRAINS_ABOVE: usize = CELLS * 2 / 5;
 
 /// Set on a cell that has had its turn in a tick with an odd number, and cleared in an even one.
@@ -80,19 +82,28 @@ impl World {
         Self { tick: 0, cells: vec![EMPTY; CELLS], random: 1 }
     }
 
-    /// A world with the Laravel logo in the middle, drawn as `#`s in resources/logo.txt at twice the size.
+    /// A world with the Laravel logo in the middle, drawn as `#`s in resources/logo.txt, over
+    /// dunes with water lying between them.
     pub fn new() -> Self {
         let mut world = Self::blank();
         let rows: Vec<&str> = include_str!("../../resources/logo.txt").lines().collect();
-        let (top, left) = ((HEIGHT - rows.len() * 2) / 2, (WIDTH - rows[0].len() * 2) / 2);
+        let (top, left) = ((HEIGHT - rows.len()) / 2, (WIDTH - rows[0].len()) / 2);
 
         for (y, row) in rows.iter().enumerate() {
             for (x, cell) in row.bytes().enumerate() {
                 if cell == b'#' {
-                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        world.cells[(top + y * 2 + dy) * WIDTH + left + x * 2 + dx] = LOGO;
-                    }
+                    world.cells[(top + y) * WIDTH + left + x] = LOGO;
                 }
+            }
+        }
+
+        let waiting = world.waiting();
+        for x in 0..WIDTH {
+            // Each dune is 72 cells from one dip to the next, and from 16 to 52 cells high...
+            let dune = 16 + (36 - (x as i32 % 72 - 36).abs()) as usize;
+            for height in 0..DUNE_WATER.max(dune) {
+                let element = if height < dune { SAND } else { WATER };
+                world.cells[(HEIGHT - 1 - height) * WIDTH + x] = element | waiting;
             }
         }
 
@@ -194,7 +205,7 @@ impl World {
 
                 match kind {
                     SAND => self.sand(x, y, down, had),
-                    WATER => self.flow(x, y, down, had, 5),
+                    WATER => self.flow(x, y, down, had, 6),
                     PLANT => self.plant(x, y, had),
                     FIRE => self.fire(x, y, down, had),
                     LAVA => self.lava(x, y, down, had),
@@ -223,21 +234,10 @@ impl World {
         }
     }
 
-    /// Keep the world from running dry or filling up: taps at the top run while there's little
-    /// loose material, and the floor swallows some while there's a lot.
+    /// Keep the world from filling up: the floor swallows some loose material while there's a lot.
     fn balance(&mut self, down: i32) {
-        let loose = self.cells.iter().filter(|&&cell| !matches!(cell, EMPTY | WALL | LOGO)).count();
-        let (top, floor) = if down > 0 { (0, HEIGHT - 1) } else { (HEIGHT - 1, 0) };
-        let waiting = self.waiting();
-
-        if loose < TAPS_BELOW {
-            for (tap, element) in [(WIDTH / 5, SAND), (WIDTH / 2, WATER), (WIDTH * 4 / 5, SAND)] {
-                let x = tap - 2 + (self.roll() % 5) as usize;
-                if self.cells[top * WIDTH + x] == EMPTY {
-                    self.cells[top * WIDTH + x] = element | waiting;
-                }
-            }
-        }
+        let loose = self.cells.iter().filter(|&&cell| !matches!(cell & KIND, EMPTY | WALL | LOGO)).count();
+        let floor = if down > 0 { HEIGHT - 1 } else { 0 };
 
         if loose > DRAINS_ABOVE {
             for _ in 0..8 + (loose - DRAINS_ABOVE) / 256 {
@@ -281,43 +281,27 @@ impl World {
         self.put(from.0, from.1, displaced, had);
     }
 
-    /// Sand falls, sinks through water, and slides off a pile.
-    fn sand(&mut self, mut x: i32, mut y: i32, down: i32, had: u8) {
-        for _ in 0..2 {
-            let below = self.kind(x, y + down);
-            if below == WATER && self.roll() & 1 == 0 {
-                return;
-            }
-            if matches!(below, EMPTY | WATER | STEAM | FIRE) {
-                self.swap((x, y), (x, y + down), had);
-                y += down;
-                continue;
-            }
+    /// Sand falls a cell at a time, so that a stream of it has no gaps, sinks through water, and slides off a pile.
+    fn sand(&mut self, x: i32, y: i32, down: i32, had: u8) {
+        let below = self.kind(x, y + down);
+        if below == WATER && self.roll() & 1 == 0 {
+            return;
+        }
+        if matches!(below, EMPTY | WATER | STEAM | FIRE) {
+            return self.swap((x, y), (x, y + down), had);
+        }
 
-            let side = self.side();
-            let Some(aside) = [side, -side].into_iter().find(|aside| matches!(self.kind(x + aside, y + down), EMPTY | WATER))
-            else {
-                return;
-            };
+        let side = self.side();
+        if let Some(aside) = [side, -side].into_iter().find(|aside| matches!(self.kind(x + aside, y + down), EMPTY | WATER)) {
             self.swap((x, y), (x + aside, y + down), had);
-            (x, y) = (x + aside, y + down);
         }
     }
 
     /// A liquid falls, and where it can't fall at all, spreads sideways as far as `reach`.
-    fn flow(&mut self, x: i32, mut y: i32, down: i32, had: u8, reach: i32) {
-        let mut fell = false;
-        for _ in 0..2 {
-            if !matches!(self.kind(x, y + down), EMPTY | STEAM | FIRE) {
-                break;
-            }
-            self.swap((x, y), (x, y + down), had);
-            y += down;
-            fell = true;
-        }
+    fn flow(&mut self, x: i32, y: i32, down: i32, had: u8, reach: i32) {
         // What is still falling keeps its place in the stream, instead of spreading out in the air...
-        if fell {
-            return;
+        if matches!(self.kind(x, y + down), EMPTY | STEAM | FIRE) {
+            return self.swap((x, y), (x, y + down), had);
         }
 
         let side = self.side();
@@ -327,9 +311,13 @@ impl World {
         }
 
         for aside in [side, -side] {
+            // It stops at the first edge it could fall off, so it pours over one instead of flying past...
             let mut to = x;
             while (to - x).abs() < reach && self.kind(to + aside, y) == EMPTY {
                 to += aside;
+                if self.kind(to, y + down) == EMPTY {
+                    break;
+                }
             }
             if to != x {
                 self.swap((x, y), (to, y), had);
@@ -427,13 +415,9 @@ impl World {
     }
 
     /// Stone falls straight down, through anything that flows.
-    fn stone(&mut self, x: i32, mut y: i32, down: i32, had: u8) {
-        for _ in 0..2 {
-            if !matches!(self.kind(x, y + down), EMPTY | WATER | STEAM | FIRE | LAVA) {
-                return;
-            }
+    fn stone(&mut self, x: i32, y: i32, down: i32, had: u8) {
+        if matches!(self.kind(x, y + down), EMPTY | WATER | STEAM | FIRE | LAVA) {
             self.swap((x, y), (x, y + down), had);
-            y += down;
         }
     }
 
@@ -545,10 +529,17 @@ const COLORS: [[[u8; 4]; 4]; 10] = [
 mod tests {
     use super::*;
 
-    /// A few minutes of pouring a bit of everything, the same each time.
+    const RIGHT: u16 = WIDTH as u16 - 1;
+    const BOTTOM: u16 = HEIGHT as u16 - 1;
+
+    fn count(world: &World, kind: u8) -> usize {
+        (0..CELLS).filter(|at| world.at(at % WIDTH, at / WIDTH) == kind).count()
+    }
+
+    /// A bit of everything, poured all over, the same each time.
     fn strokes_at(tick: u32) -> Vec<Stroke> {
         let element = PAINTABLE[(tick / 45) as usize % PAINTABLE.len()];
-        let (x, y) = ((tick * 7 % 340 + 10) as u16, (tick * 3 % 200 + 20) as u16);
+        let (x, y) = ((tick * 7 % 190 + 10) as u16, (tick * 3 % 200 + 20) as u16);
 
         match tick % 9 {
             0 => vec![Stroke { element, radius: 1 + (tick % 12) as u16, from: (x, y), to: (x + 9, y + 4) }],
@@ -586,48 +577,78 @@ mod tests {
     #[test]
     fn nothing_is_made_or_lost_when_sand_falls() {
         let mut world = World::blank();
-        world.paint(&Stroke { element: SAND, radius: 12, from: (60, 40), to: (300, 40) });
-        let count = |world: &World| (0..CELLS).filter(|at| world.at(at % WIDTH, at / WIDTH) == SAND).count();
-        let poured = count(&world);
+        world.paint(&Stroke { element: SAND, radius: 12, from: (30, 30), to: (185, 30) });
+        let poured = count(&world, SAND);
 
         for _ in 0..600 {
             world.step();
         }
 
-        // The taps add more, so only what the stroke poured is counted, on the floor it fell to...
-        let settled = (0..CELLS).filter(|at| at / WIDTH > 300 && world.at(at % WIDTH, at / WIDTH) == SAND).count();
-        assert!(poured > 2000, "the stroke poured {poured} grains");
-        assert!(settled >= poured, "{settled} of {poured} grains reached the floor");
-        assert_eq!(world.at(60, 40), EMPTY);
+        let fallen = (0..CELLS).filter(|at| at / WIDTH > HEIGHT - 40 && world.at(at % WIDTH, at / WIDTH) == SAND).count();
+        assert!(poured > 1500, "the stroke poured {poured} grains");
+        assert_eq!(count(&world, SAND), poured);
+        assert_eq!(fallen, poured, "every grain reached the floor");
+    }
+
+    #[test]
+    fn water_finds_its_level() {
+        let mut world = World::blank();
+        world.paint(&Stroke { element: WATER, radius: 12, from: (20, 200), to: (40, 200) });
+        let poured = count(&world, WATER);
+
+        for _ in 0..1500 {
+            world.step();
+        }
+
+        // Poured in one corner, it ends as full rows on the floor with one part row on top...
+        let deep = poured / WIDTH;
+        assert!(deep >= 1, "the stroke poured {poured} cells");
+        assert_eq!(count(&world, WATER), poured);
+        for x in 0..WIDTH {
+            assert_eq!(world.at(x, HEIGHT - deep), WATER, "column {x} is short");
+            assert_eq!(world.at(x, HEIGHT - deep - 2), EMPTY, "column {x} stands too high");
+        }
     }
 
     #[test]
     fn gravity_turns_over_and_drawn_walls_crumble() {
         let mut world = World::new();
-        world.paint(&Stroke { element: WALL, radius: 3, from: (40, 300), to: (120, 300) });
+        let logo = count(&world, LOGO);
+        world.paint(&Stroke { element: WALL, radius: 3, from: (20, 40), to: (60, 40) });
         world.tick = FLIP_TICKS - 1;
         assert_eq!(world.gravity(), 1);
 
         world.step();
-        assert_eq!((world.gravity(), world.at(80, 300)), (-1, WALL));
+        assert_eq!((world.gravity(), world.at(40, 40)), (-1, WALL));
         world.step();
-        assert_ne!(world.at(80, 300), WALL);
-        assert_eq!(world.at(WIDTH / 2, 104), World::new().at(WIDTH / 2, 104));
+        assert_eq!(count(&world, WALL), 0);
+        assert_eq!(count(&world, LOGO), logo);
     }
 
     #[test]
     fn a_stroke_never_touches_the_logo() {
         let mut world = World::new();
-        let logo = |world: &World| (0..CELLS).filter(|at| world.at(at % WIDTH, at / WIDTH) == LOGO).count();
-        let before = logo(&world);
+        let before = count(&world, LOGO);
 
         for element in PAINTABLE {
-            world.paint(&Stroke { element, radius: 12, from: (0, 0), to: (359, 359) });
-            world.paint(&Stroke { element, radius: 12, from: (359, 0), to: (0, 359) });
+            world.paint(&Stroke { element, radius: 12, from: (0, 0), to: (RIGHT, BOTTOM) });
+            world.paint(&Stroke { element, radius: 12, from: (RIGHT, 0), to: (0, BOTTOM) });
         }
 
-        assert!(before > 3000);
-        assert_eq!(logo(&world), before);
+        assert!(before > 500);
+        assert_eq!(count(&world, LOGO), before);
+    }
+
+    #[test]
+    fn a_stroke_off_the_world_is_not_allowed() {
+        let stroke = Stroke { element: SAND, radius: 3, from: (0, 0), to: (RIGHT, BOTTOM) };
+
+        assert!(stroke.is_allowed());
+        assert!(!Stroke { to: (RIGHT + 1, BOTTOM), ..stroke }.is_allowed());
+        assert!(!Stroke { from: (0, BOTTOM + 1), ..stroke }.is_allowed());
+        assert!(!Stroke { radius: MAX_RADIUS + 1, ..stroke }.is_allowed());
+        assert!(!Stroke { radius: 0, ..stroke }.is_allowed());
+        assert!(!Stroke { element: LOGO, ..stroke }.is_allowed());
     }
 
     #[test]

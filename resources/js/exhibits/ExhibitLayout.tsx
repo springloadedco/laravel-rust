@@ -1,19 +1,21 @@
+import { Head, Link } from '@inertiajs/react'
 import { ReactNode } from 'react'
 
 import css from '../../css/exhibits.css?inline'
 import { Credit } from '../game/components/Credit'
 import { SPRINGLOADED } from '../game/links'
 
-type Props = { children: ReactNode; isGallery?: boolean }
+type Props = { title: string; children: ReactNode; isGallery?: boolean }
 
-/** The page every scrolling exhibit shares: a way back to the gallery, and who built it. */
-export function ExhibitLayout({ children, isGallery = false }: Props) {
+/** The page every scrolling exhibit shares: its title in the browser, a way back to the gallery, and who built it. */
+export function ExhibitLayout({ title, children, isGallery = false }: Props) {
     return (
         <div className="exhibit">
+            <Head title={title} />
             <style>{css}</style>
 
             <nav className="exhibit-nav">
-                {isGallery ? <span>Laravel for Rust</span> : <a href="/">← All exhibits</a>}
+                {isGallery ? <span>Laravel for Rust</span> : <Link href="/">← All exhibits</Link>}
                 <a href={SPRINGLOADED}>Springloaded</a>
             </nav>
 
