@@ -58,7 +58,7 @@ export default function ServerPage({ server, failure }: Props) {
             {server ? (
                 <Born key={`${server.number}-${server.pid}`} server={server} />
             ) : (
-                <section className="certificate">
+                <section className="certificate surface-blossom">
                     <span className="eyebrow">No server this time</span>
                     <h1>A server just for you</h1>
                     <p className="lived">{failure}</p>

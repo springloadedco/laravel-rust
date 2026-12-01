@@ -1,0 +1,38 @@
+/*
+  Springloaded's brand for the whole site: Tailwind, then the brand package's palette, surfaces,
+  Satoshi and motion timings. Each page's own stylesheet (imported ?inline next to it) paints with
+  the surface variables the brand sets: --surface, --ink, --ink-soft, --rule, --button,
+  --button-ink and --accent.
+
+  The page is White, or graphite on dark. It follows the system unless <html> has `light` or
+  `dark`, which the appearance toggle sets (see app.html). Crab Tag and Crate League are always
+  dark, because their HUD floats over game art drawn for a dark page.
+*/
+@import 'tailwindcss';
+@import '@springloadedco/brand/tailwind.css';
+
+@layer base {
+    html,
+    body {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        @apply surface-white font-sans antialiased;
+        margin: 0;
+    }
+
+    /*
+      Energy for the page stylesheets, which Tailwind doesn't read. --played fills the part of a
+      bar that has happened, under a label in the page's ink: solid Energy under Charcoal, or a dim
+      Energy that light ink still reads on.
+    */
+    :root {
+        --energy: var(--color-energy);
+        --played: var(--color-energy);
+
+        @variant dark {
+            --played: color-mix(in srgb, var(--color-energy) 35%, transparent);
+        }
+    }
+}

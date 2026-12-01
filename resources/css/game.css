@@ -1,24 +1,23 @@
-/* Crab Tag. The canvas fills the screen and everything else floats over it. */
+/*
+  Crab Tag. The canvas fills the screen and everything else floats over it. The game is drawn for a
+  dark page, so its root has the brand's `dark` class (graphite, light ink, Energy buttons) on both
+  appearances. --red is the game's accent, now Energy; the crabs and the board keep their colours.
+*/
 
 html,
 body {
-    margin: 0;
     height: 100%;
     overflow: hidden;
     overscroll-behavior: none;
-    background: #08080c;
-    color: #f4ede4;
-    font-family: ui-rounded, ui-sans-serif, system-ui, sans-serif;
-    -webkit-text-size-adjust: 100%;
 }
 
 .game {
-    --red: #ff2d20;
+    --red: var(--energy);
     --crab: #f4581c;
-    --cream: #f4ede4;
-    --muted: #9b9ba9;
-    --panel: rgb(16 16 22 / 0.9);
-    --line: rgb(255 255 255 / 0.1);
+    --cream: var(--ink);
+    --muted: var(--ink-soft);
+    --panel: rgb(19 21 23 / 0.9);
+    --line: var(--rule);
     --top: max(12px, env(safe-area-inset-top));
     --right: max(12px, env(safe-area-inset-right));
     --bottom: max(12px, env(safe-area-inset-bottom));
@@ -236,7 +235,7 @@ body {
 }
 
 .feed .is-mine {
-    color: #ffd23f;
+    color: var(--energy);
     font-weight: 700;
 }
 
@@ -312,7 +311,7 @@ body {
 }
 
 .leaders .is-me {
-    color: #ffd23f;
+    color: var(--energy);
 }
 
 .leaders .leaders-empty {
@@ -330,7 +329,7 @@ body {
     transform: translateX(-50%);
     padding: 8px 14px;
     border-radius: 999px;
-    background: #ffd23f;
+    background: var(--energy);
     color: #16161d;
     font-weight: 700;
     font-size: 14px;
@@ -349,7 +348,7 @@ body {
     border: 0;
     border-radius: 50%;
     background:
-        radial-gradient(closest-side, #1b1b25 82%, transparent 84%),
+        radial-gradient(closest-side, #1b1e20 82%, transparent 84%),
         conic-gradient(var(--red) calc(var(--charge) * 360deg), rgb(255 255 255 / 0.14) 0);
     color: var(--muted);
     font-weight: 800;
@@ -358,11 +357,11 @@ body {
 }
 
 .dash.is-ready {
-    color: #fff;
+    color: var(--button-ink);
     background:
         radial-gradient(closest-side, var(--red) 82%, transparent 84%),
         conic-gradient(#fff 360deg, #fff 0);
-    box-shadow: 0 0 26px rgb(255 45 32 / 0.5);
+    box-shadow: 0 0 26px rgb(255 242 0 / 0.4);
 }
 
 .dash:active {
@@ -461,7 +460,7 @@ body {
     padding: 13px 14px;
     border: 1px solid rgb(255 255 255 / 0.18);
     border-radius: 12px;
-    background: #0b0b10;
+    background: rgb(0 0 0 / 0.25);
     color: var(--cream);
     font: inherit;
     font-size: 17px;
@@ -476,9 +475,9 @@ body {
 .game .primary {
     padding: 13px 22px;
     border: 0;
-    border-radius: 12px;
-    background: var(--red);
-    color: #fff;
+    border-radius: 999px;
+    background: var(--button);
+    color: var(--button-ink);
     font-size: 17px;
     font-weight: 800;
 }
@@ -490,7 +489,7 @@ body {
 
 .notice {
     margin-top: 10px;
-    color: #ffd23f;
+    color: var(--energy);
     font-size: 14px;
 }
 
@@ -522,7 +521,7 @@ body {
 }
 
 .rules .is-points::before {
-    background: #ffd23f;
+    background: var(--energy);
 }
 
 .controls-help {
@@ -566,7 +565,7 @@ body {
     padding: 12px 14px;
     border-radius: 12px;
     background: rgb(255 210 63 / 0.1);
-    color: #ffd23f;
+    color: var(--energy);
     font-weight: 700;
 }
 

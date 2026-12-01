@@ -22,7 +22,7 @@ function share(server: Server, life: Life) {
 /** The server's birth certificate: its number, how long it lived, and what the host recorded. */
 export function Certificate({ server, life, isLifeMissing }: Props) {
     return (
-        <section className="certificate">
+        <section className="certificate surface-blossom">
             <span className="eyebrow">Certificate of birth and death</span>
             <h1>Server #{count(server.number)}</h1>
 

@@ -4,6 +4,8 @@ import { ReactNode } from 'react'
 import css from '../../css/exhibits.css?inline'
 import { Credit } from '../game/components/Credit'
 import { SPRINGLOADED } from '../game/links'
+import { AppearanceToggle } from './AppearanceToggle'
+import { Logotype } from './Logotype'
 
 type Props = { title: string; children: ReactNode; isGallery?: boolean }
 
@@ -16,17 +18,22 @@ export function ExhibitLayout({ title, children, isGallery = false }: Props) {
 
             <nav className="exhibit-nav">
                 {isGallery ? <span>Laravel for Rust</span> : <Link href="/">← All exhibits</Link>}
-                <a href={SPRINGLOADED}>Springloaded</a>
+                <a href={SPRINGLOADED}>
+                    <Logotype className="logotype" />
+                </a>
             </nav>
 
             <main>{children}</main>
 
             <footer className="exhibit-footer">
-                <a className="hire" href={SPRINGLOADED}>
+                <a className="hire surface-energy" href={SPRINGLOADED}>
                     <strong>Want something built on Laravel?</strong>
                     <span>Springloaded builds in PHP and now Rust. springloaded.co →</span>
                 </a>
-                <Credit />
+                <div className="exhibit-colophon">
+                    <Credit />
+                    <AppearanceToggle />
+                </div>
             </footer>
         </div>
     )

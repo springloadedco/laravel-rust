@@ -74,13 +74,15 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
     return (
         <ExhibitLayout title="Laravel for Rust, live · Springloaded" isGallery>
             <header className="hero">
-                <h1>Laravel for Rust, live</h1>
+                <h1>
+                    Laravel for Rust, <span className="text-highlight">live</span>
+                </h1>
                 <p>
                     Springloaded built these to find out what Laravel can do in Rust that it can't do in PHP.
                 </p>
             </header>
 
-            <p className="pulse">
+            <p className="pulse surface-mist">
                 <strong>{count(reading.here)}</strong> {reading.here === 1 ? 'copy of this page is' : 'copies of this page are'} open.
                 Each is a request this server is still answering. Everything here runs in one process, which holds{' '}
                 <strong>{megabytes(reading.memory)} MB</strong> and has been up <strong>{uptime(reading.uptime)}</strong>.
@@ -89,7 +91,7 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
             <ul className="cards">
                 {exhibits(reading).map((exhibit) => (
                     <li key={exhibit.href}>
-                        <Link className="card" href={exhibit.href}>
+                        <Link className="card surface-mist" href={exhibit.href}>
                             <span className="eyebrow">{exhibit.shows}</span>
                             <h2>{exhibit.title}</h2>
                             <p>{exhibit.text}</p>

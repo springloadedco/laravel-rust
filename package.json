@@ -7,15 +7,18 @@
     "build:sim": "cargo build -p league-sim -p sand-sim --target wasm32-unknown-unknown --profile wasm && cp target/wasm32-unknown-unknown/wasm/league_sim.wasm resources/js/league/sim.wasm && cp target/wasm32-unknown-unknown/wasm/sand_sim.wasm resources/js/sand/sim.wasm"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "laravel-vite-plugin": "^3.2.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   },
   "dependencies": {
     "@inertiajs/react": "^3.11.0",
+    "@springloadedco/brand": "1.0.0-next.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

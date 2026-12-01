@@ -4,6 +4,7 @@ import { CSSProperties, useRef, useState } from 'react'
 import css from '../../css/sand.css?inline'
 import { count } from '../exhibits/format'
 import { Credit } from '../game/components/Credit'
+import { Logotype } from '../exhibits/Logotype'
 import { SPRINGLOADED, clock } from '../game/links'
 import { useSand } from '../sand/useSand'
 
@@ -46,7 +47,9 @@ export default function SandPage({ width, height }: Props) {
             <nav className="sand-nav">
                 <Link href="/">← All exhibits</Link>
                 <h1>Sand</h1>
-                <a href={SPRINGLOADED}>Springloaded</a>
+                <a href={SPRINGLOADED}>
+                    <Logotype className="logotype" />
+                </a>
             </nav>
 
             <div className="sand-stage">
@@ -111,7 +114,7 @@ export default function SandPage({ width, height }: Props) {
                 </div>
             </div>
 
-            <dialog ref={about} className="sand-dialog" aria-labelledby="sand-about-title">
+            <dialog ref={about} className="sand-dialog surface-white" aria-labelledby="sand-about-title">
                 <h2 id="sand-about-title">One world, stepped twice</h2>
                 <p>
                     Everyone here pours into the same world. The server steps all {count(width * height)} cells 60 times a second.
