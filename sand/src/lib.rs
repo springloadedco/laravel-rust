@@ -18,7 +18,8 @@ pub const TICKS_PER_SECOND: u32 = 60;
 pub const TICKS_PER_BEAT: u32 = 2;
 /// Gravity turns over this often, and the walls people drew turn to sand.
 pub const FLIP_TICKS: u32 = 90 * TICKS_PER_SECOND;
-pub const MAX_RADIUS: u16 = 12;
+/// The widest brush, in cells from its middle. Everyone pours into one world, so a stroke stays small.
+pub const MAX_RADIUS: u16 = 3;
 
 pub const EMPTY: u8 = 0;
 pub const WALL: u8 = 1;
@@ -542,8 +543,8 @@ mod tests {
         let (x, y) = ((tick * 7 % 190 + 10) as u16, (tick * 3 % 200 + 20) as u16);
 
         match tick % 9 {
-            0 => vec![Stroke { element, radius: 1 + (tick % 12) as u16, from: (x, y), to: (x + 9, y + 4) }],
-            4 => vec![Stroke { element: WATER, radius: 5, from: (x, 20), to: (x, 20) }],
+            0 => vec![Stroke { element, radius: 1 + (tick % 3) as u16, from: (x, y), to: (x + 9, y + 4) }],
+            4 => vec![Stroke { element: WATER, radius: 3, from: (x, 20), to: (x, 20) }],
             _ => Vec::new(),
         }
     }
@@ -577,7 +578,7 @@ mod tests {
     #[test]
     fn nothing_is_made_or_lost_when_sand_falls() {
         let mut world = World::blank();
-        world.paint(&Stroke { element: SAND, radius: 12, from: (30, 30), to: (185, 30) });
+        world.paint(&Stroke { element: SAND, radius: 3, from: (30, 30), to: (185, 30) });
         let poured = count(&world, SAND);
 
         for _ in 0..600 {
@@ -585,7 +586,7 @@ mod tests {
         }
 
         let fallen = (0..CELLS).filter(|at| at / WIDTH > HEIGHT - 40 && world.at(at % WIDTH, at / WIDTH) == SAND).count();
-        assert!(poured > 1500, "the stroke poured {poured} grains");
+        assert!(poured > 400, "the stroke poured {poured} grains");
         assert_eq!(count(&world, SAND), poured);
         assert_eq!(fallen, poured, "every grain reached the floor");
     }
@@ -593,7 +594,7 @@ mod tests {
     #[test]
     fn water_finds_its_level() {
         let mut world = World::blank();
-        world.paint(&Stroke { element: WATER, radius: 12, from: (20, 200), to: (40, 200) });
+        world.paint(&Stroke { element: WATER, radius: 3, from: (10, 200), to: (150, 200) });
         let poured = count(&world, WATER);
 
         for _ in 0..1500 {
@@ -631,8 +632,8 @@ mod tests {
         let before = count(&world, LOGO);
 
         for element in PAINTABLE {
-            world.paint(&Stroke { element, radius: 12, from: (0, 0), to: (RIGHT, BOTTOM) });
-            world.paint(&Stroke { element, radius: 12, from: (RIGHT, 0), to: (0, BOTTOM) });
+            world.paint(&Stroke { element, radius: MAX_RADIUS, from: (0, 0), to: (RIGHT, BOTTOM) });
+            world.paint(&Stroke { element, radius: MAX_RADIUS, from: (RIGHT, 0), to: (0, BOTTOM) });
         }
 
         assert!(before > 500);

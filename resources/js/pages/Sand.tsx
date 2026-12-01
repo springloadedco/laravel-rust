@@ -20,10 +20,11 @@ const ELEMENTS = [
     { element: 0, name: 'Erase', color: '#0b0b11' },
 ]
 
+/** Small, because everyone here pours into the same world. The server takes up to MAX_RADIUS in sand/src/lib.rs. */
 const SIZES = [
-    { radius: 3, name: 'Fine brush', dot: '8px' },
-    { radius: 6, name: 'Medium brush', dot: '15px' },
-    { radius: 12, name: 'Wide brush', dot: '24px' },
+    { radius: 1, name: 'Fine brush', dot: '6px' },
+    { radius: 2, name: 'Medium brush', dot: '11px' },
+    { radius: 3, name: 'Wide brush', dot: '16px' },
 ]
 
 /** The countdown to gravity turning over is marked from this many seconds out. */

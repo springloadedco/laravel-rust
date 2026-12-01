@@ -5,6 +5,8 @@
 //! and when. It steps its own copy with the same rules, built as WebAssembly, and checks once a
 //! second that the two still match.
 
+use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -27,6 +29,11 @@ const TICKS_PER_CHECK: u32 = TICKS_PER_SECOND;
 const MAX_POINTS: usize = 64;
 /// How many strokes may wait for the next beat. More than that are dropped.
 const MAX_WAITING: usize = 2048;
+/// How many cells the brushes of one address may cover in a second, and at once: a stroke across
+/// the world on the widest brush, or a finger held still on it for a second and a half. Past
+/// this, the rest of a path is dropped until the brush has some back, so a few people pouring at
+/// once can't bury the world.
+const CELLS_PER_SECOND: f64 = 1500.0;
 
 struct Sand {
     world: Mutex<World>,
@@ -37,6 +44,8 @@ struct Sand {
     /// How many copies of the page are open.
     here: AtomicU64,
     strokes: AtomicU64,
+    /// For each address that painted lately, how many cells it may still cover, and when.
+    budgets: Mutex<HashMap<IpAddr, (f64, Instant)>>,
 }
 
 static SAND: LazyLock<Sand> = LazyLock::new(|| {
@@ -48,6 +57,7 @@ static SAND: LazyLock<Sand> = LazyLock::new(|| {
         beats: broadcast::channel(256).0,
         here: AtomicU64::new(0),
         strokes: AtomicU64::new(0),
+        budgets: Mutex::new(HashMap::new()),
     }
 });
 
@@ -183,6 +193,7 @@ pub async fn paint(request: Request) -> laravel::Result<NoContent> {
         line => line.windows(2).map(|ends| Stroke { element, radius, from: ends[0], to: ends[1] }).collect(),
     };
     laravel::abort_unless(strokes.iter().all(Stroke::is_allowed), 422)?;
+    let strokes = afford(request.ip(), strokes);
 
     let mut waiting = SAND.waiting.lock().unwrap();
     if waiting.len() + strokes.len() <= MAX_WAITING {
@@ -191,4 +202,40 @@ pub async fn paint(request: Request) -> laravel::Result<NoContent> {
     }
 
     Ok(NoContent)
+}
+
+/// The strokes from the start of a path that an address's budget covers, which it spends.
+fn afford(ip: IpAddr, mut strokes: Vec<Stroke>) -> Vec<Stroke> {
+    let mut budgets = SAND.budgets.lock().unwrap();
+    // An address that hasn't painted for a second has its whole budget back, so it needn't be kept...
+    if budgets.len() > 4096 {
+        budgets.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(1));
+    }
+
+    let now = Instant::now();
+    let (left, at) = budgets.entry(ip).or_insert((CELLS_PER_SECOND, now));
+    *left = (*left + now.duration_since(*at).as_secs_f64() * CELLS_PER_SECOND).min(CELLS_PER_SECOND);
+    *at = now;
+
+    let mut fits = 0;
+    for stroke in &strokes {
+        let cost = area(stroke);
+        if cost > *left {
+            break;
+        }
+        *left -= cost;
+        fits += 1;
+    }
+    strokes.truncate(fits);
+
+    strokes
+}
+
+/// About how many cells a stroke covers: a square for a dot, and a band for a line, whose round
+/// ends the next and last strokes of its path cover.
+fn area(stroke: &Stroke) -> f64 {
+    let across = f64::from(2 * stroke.radius + 1);
+    let (dx, dy) = (stroke.from.0.abs_diff(stroke.to.0), stroke.from.1.abs_diff(stroke.to.1));
+
+    across * if dx == 0 && dy == 0 { across } else { f64::from(dx.max(dy)) }
 }

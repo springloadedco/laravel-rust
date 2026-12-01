@@ -39,7 +39,7 @@ The rules live in their own crate, `sand`, which uses whole numbers only and tak
 - The page: `resources/js/pages/Sand.tsx`. Its copy of the world: `resources/js/sand/world.ts`
 - The brush, and the mark it leaves under a finger until the stroke comes back from the server: `resources/js/sand/brush.ts`, `resources/js/sand/ghost.ts`
 
-A new world has dunes with water between them and the Laravel logo, which nothing paints over. The floor drains while the world is nearly full, and every 90 seconds gravity turns over and the walls people drew turn to sand.
+Brushes are small, at most 7 cells across, and each address may cover about 1,500 cells a second, so a few people pouring at once share the world rather than bury it. A new world has dunes with water between them and the Laravel logo, which nothing paints over. The floor drains while the world is nearly full, and every 90 seconds gravity turns over and the walls people drew turn to sand.
 
 Two clients that implement the protocol apart from the page's code, one of them joining late, matched the server's hash 196 times out of 196 over 100 seconds, across a turn of gravity and 3,134 requests to paint.
 
