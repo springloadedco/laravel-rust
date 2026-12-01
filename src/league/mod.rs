@@ -544,7 +544,10 @@ pub async fn show() -> Page {
 pub async fn connect(ws: WebSocketUpgrade, request: Request) -> laravel::Result<Response> {
     rate_limit::attempt(&format!("league-sockets:{}", request.ip()), Limit::per_minute(60)).await??;
 
-    Ok(ws.on_upgrade(play))
+    Ok(ws.on_upgrade(|socket| async move {
+        let _open = crate::load::Open::begin();
+        play(socket).await
+    }))
 }
 
 /// What a page sends as text. Its driving comes as binary: the input's number (u16,

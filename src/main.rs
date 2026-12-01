@@ -6,10 +6,11 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 mod canvas;
-mod deploy;
+mod cloud;
 mod game;
 mod home;
 mod league;
+mod load;
 mod sand;
 mod servers;
 
@@ -48,6 +49,7 @@ fn sockets(route: &mut Router) {
 }
 
 fn middleware(middleware: &mut MiddlewareConfig) {
+    middleware.prepend(load::count);
     middleware.web(|web| {
         web.append(inertia::middleware(HandleInertiaRequests));
     });
@@ -80,7 +82,8 @@ fn main() -> ExitCode {
         .with_head(|config, _| head(config))
         .booted(|_| async {
             home::begin();
-            deploy::begin();
+            cloud::begin();
+            load::begin();
             servers::warm();
         })
         .run()

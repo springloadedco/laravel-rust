@@ -1,4 +1,5 @@
-//! How long the deployment that put this process live took, read from Laravel Cloud's API.
+//! What Laravel Cloud's API says about where this process runs: the compute its App cluster has,
+//! and how long the deployment that put this process live took.
 //!
 //! Cloud starts the new process partway through its deployment, so the deployment this process
 //! belongs to is the newest one that had begun when it booted. Until that deployment finishes,
@@ -6,7 +7,7 @@
 //! log: the `Finished ... in 0.20s` line.
 //!
 //! It needs `LARAVEL_CLOUD_API_TOKEN`, a token that may only view this environment, and
-//! `LARAVEL_CLOUD_ENVIRONMENT_ID`. Without them the gallery leaves the deploy out.
+//! `LARAVEL_CLOUD_ENVIRONMENT_ID`. Without them the gallery leaves both out.
 
 use std::sync::{LazyLock, OnceLock};
 use std::time::Duration;
@@ -21,7 +22,8 @@ const RETRY_EVERY: Duration = Duration::from_secs(20);
 const TRIES: u32 = 60;
 
 static BOOTED: OnceLock<Timestamp> = OnceLock::new();
-static FOUND: OnceLock<Value> = OnceLock::new();
+static DEPLOYMENT: OnceLock<Value> = OnceLock::new();
+static COMPUTE: OnceLock<Value> = OnceLock::new();
 
 /// Looks once, on first use, so the servers started for single visits never ask Cloud.
 static LOOKING: LazyLock<()> = LazyLock::new(|| {
@@ -31,13 +33,21 @@ static LOOKING: LazyLock<()> = LazyLock::new(|| {
 
     laravel::task::spawn(async move {
         for _ in 0..TRIES {
-            match find(&token, &environment).await {
-                Ok(Some(deploy)) => {
-                    let _ = FOUND.set(deploy);
-                    return;
+            if COMPUTE.get().is_none() {
+                match read_compute(&token, &environment).await {
+                    Ok(compute) => drop(COMPUTE.set(compute)),
+                    Err(error) => tracing::warn!("couldn't read this environment's compute from Laravel Cloud: {error}"),
                 }
-                Ok(None) => {}
-                Err(error) => tracing::warn!("couldn't read this deployment from Laravel Cloud: {error}"),
+            }
+            if DEPLOYMENT.get().is_none() {
+                match find(&token, &environment).await {
+                    Ok(Some(deploy)) => drop(DEPLOYMENT.set(deploy)),
+                    Ok(None) => {}
+                    Err(error) => tracing::warn!("couldn't read this deployment from Laravel Cloud: {error}"),
+                }
+            }
+            if COMPUTE.get().is_some() && DEPLOYMENT.get().is_some() {
+                return;
             }
             tokio::time::sleep(RETRY_EVERY).await;
         }
@@ -50,9 +60,15 @@ pub fn begin() {
 }
 
 /// The deployment, once it has finished and been found, or null.
-pub fn glance() -> Value {
+pub fn deployment() -> Value {
     LazyLock::force(&LOOKING);
-    FOUND.get().cloned().unwrap_or(Value::Null)
+    DEPLOYMENT.get().cloned().unwrap_or(Value::Null)
+}
+
+/// The App cluster's compute, once it has been read, or null.
+pub fn compute() -> Value {
+    LazyLock::force(&LOOKING);
+    COMPUTE.get().cloned().unwrap_or(Value::Null)
 }
 
 #[derive(Deserialize)]
@@ -91,7 +107,57 @@ struct Step {
     output: Option<String>,
 }
 
-async fn get<T: serde::de::DeserializeOwned>(token: &str, path: &str) -> Result<T, String> {
+#[derive(Deserialize)]
+struct Instance {
+    attributes: InstanceAttributes,
+}
+
+#[derive(Deserialize)]
+struct InstanceAttributes {
+    r#type: String,
+    size: String,
+    scaling_type: String,
+    min_replicas: u32,
+    max_replicas: u32,
+}
+
+#[derive(Deserialize)]
+struct Sizes {
+    general: Vec<Size>,
+}
+
+#[derive(Deserialize)]
+struct Size {
+    name: String,
+    label: String,
+    cpu_count: u32,
+    memory_mib: u32,
+}
+
+#[derive(Deserialize)]
+struct Region {
+    region: String,
+    label: String,
+}
+
+/// An environment with its application included, which says the region.
+#[derive(Deserialize)]
+struct WithApplication {
+    included: Vec<Application>,
+}
+
+#[derive(Deserialize)]
+struct Application {
+    attributes: ApplicationAttributes,
+}
+
+#[derive(Deserialize)]
+struct ApplicationAttributes {
+    region: String,
+}
+
+/// The whole body of a response from Cloud's API.
+async fn fetch<T: serde::de::DeserializeOwned>(token: &str, path: &str) -> Result<T, String> {
     let response = client::get(format!("{API}{path}"))
         .header("Authorization", format!("Bearer {token}"))
         .accept_json()
@@ -103,7 +169,37 @@ async fn get<T: serde::de::DeserializeOwned>(token: &str, path: &str) -> Result<
         return Err(format!("{path} answered {}", response.status()));
     }
 
-    response.json::<List<T>>().map(|list| list.data).map_err(|error| error.to_string())
+    response.json::<T>().map_err(|error| error.to_string())
+}
+
+/// The `data` of a response from Cloud's API.
+async fn get<T: serde::de::DeserializeOwned>(token: &str, path: &str) -> Result<T, String> {
+    fetch::<List<T>>(token, path).await.map(|list| list.data)
+}
+
+/// The size, replicas and region of the environment's App cluster, the one that serves its
+/// requests.
+async fn read_compute(token: &str, environment: &str) -> Result<Value, String> {
+    let instances: Vec<Instance> = get(token, &format!("/environments/{environment}/instances")).await?;
+    let app = instances.into_iter().map(|instance| instance.attributes).find(|instance| instance.r#type == "app").ok_or("the environment has no App cluster")?;
+
+    let sizes: Sizes = get(token, "/instances/sizes").await?;
+    let size = sizes.general.into_iter().find(|size| size.name == app.size).ok_or_else(|| format!("Cloud doesn't list the size {}", app.size))?;
+
+    let environment: WithApplication = fetch(token, &format!("/environments/{environment}?include=application")).await?;
+    let region = environment.included.into_iter().next().ok_or("the environment came without its application")?.attributes.region;
+    let regions: Vec<Region> = get(token, "/meta/regions").await?;
+    let region = regions.into_iter().find(|known| known.region == region).map_or(region, |known| known.label);
+
+    Ok(json!({
+        "size": size.label,
+        "cpus": size.cpu_count,
+        "memory": size.memory_mib,
+        "replicas": app.min_replicas,
+        "maxReplicas": app.max_replicas,
+        "autoscales": app.scaling_type != "none",
+        "region": region,
+    }))
 }
 
 /// The finished deployment this process belongs to, or `None` while it's still going.

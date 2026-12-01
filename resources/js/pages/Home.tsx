@@ -18,6 +18,103 @@ type Reading = {
     canvas: { viewers: number; pixelsPlaced: number }
     /** The Laravel Cloud deployment that put this process live: how long it took, and cargo's share. */
     deploy: { number: string; commit: string; seconds: number; compile: number | null } | null
+    /** The App cluster's compute, from Laravel Cloud's API. Memory is in MiB. */
+    compute: { size: string; cpus: number; memory: number; replicas: number; maxReplicas: number; autoscales: boolean; region: string } | null
+    /** Measured in this process. perSecond and cpu cover the last minute; cpu is in CPUs, so 0.25 is a quarter of one. */
+    load: { answered: number; perSecond: number; busiest: number; open: number; mostOpen: number; cpu: number }
+}
+
+/**
+ * Laravel Cloud scales a Laravel Rust app on requests in flight, and counts 373 for each vCPU,
+ * from its own load tests: https://cloud.laravel.com/docs/compute#event-loop-runtimes
+ */
+const IN_FLIGHT_PER_VCPU = 373
+const COMPUTE_DOCS = 'https://cloud.laravel.com/docs/compute#event-loop-runtimes'
+
+/** What Laravel Cloud gives this process, and what it's doing with it. */
+function WhereItRuns({ reading }: { reading: Reading }) {
+    const { compute, load } = reading
+    const cpus = compute ? compute.cpus : 1
+
+    return (
+        <section className="runs">
+            <span className="eyebrow">Where it runs</span>
+            <h2>{compute ? `${compute.cpus} vCPU and ${compute.memory} MiB on Laravel Cloud` : 'One process'}</h2>
+
+            <p className="lived">
+                Holding <strong>{count(load.open)}</strong> {load.open === 1 ? 'request' : 'requests'} open right now
+                {compute && (
+                    <>
+                        , of the <strong>{count(IN_FLIGHT_PER_VCPU * compute.cpus)}</strong> Laravel Cloud counts this replica good for
+                    </>
+                )}
+                .
+            </p>
+
+            <div className="runs-facts">
+                {compute && (
+                    <dl>
+                        <dt className="runs-head">From Laravel Cloud</dt>
+                        <div>
+                            <dt>Compute</dt>
+                            <dd>
+                                {compute.size} · {compute.cpus} vCPU · {compute.memory} MiB
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Replicas</dt>
+                            <dd>
+                                {compute.autoscales
+                                    ? `${compute.replicas} to ${compute.maxReplicas}, autoscaling`
+                                    : `${compute.replicas}, autoscaling off`}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Region</dt>
+                            <dd>{compute.region}</dd>
+                        </div>
+                    </dl>
+                )}
+
+                <dl>
+                    <dt className="runs-head">Measured in this process</dt>
+                    <div>
+                        <dt>Requests, last minute</dt>
+                        <dd>{load.perSecond.toFixed(1)} a second</dd>
+                    </div>
+                    <div>
+                        <dt>CPU, last minute</dt>
+                        <dd>
+                            {Math.round((load.cpu / cpus) * 100)}% of {compute ? `its ${cpus === 1 ? 'vCPU' : `${cpus} vCPUs`}` : 'one CPU'}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Memory</dt>
+                        <dd>{compute ? `${megabytes(reading.memory)} of ${compute.memory} MiB` : `${megabytes(reading.memory)} MiB`}</dd>
+                    </div>
+                    <div>
+                        <dt>Busiest second</dt>
+                        <dd>{count(load.busiest)} requests</dd>
+                    </div>
+                    <div>
+                        <dt>Most open at once</dt>
+                        <dd>{count(load.mostOpen)}</dd>
+                    </div>
+                    <div>
+                        <dt>Answered since it booted</dt>
+                        <dd>{count(load.answered)} requests</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <p className="note">
+                Open requests are pages holding an event stream and games holding a WebSocket, plus any request being answered. Laravel Cloud
+                scales a Laravel Rust app on requests in flight and,{' '}
+                <a href={COMPUTE_DOCS}>from its own load tests</a>, counts {IN_FLIGHT_PER_VCPU} for each vCPU. Requests and CPU time are this
+                process's own count, CPU from Linux's /proc, including the servers it starts for single visits.
+            </p>
+        </section>
+    )
 }
 
 /** `surface` is the brand colour of the exhibit's block, which its own page keeps. */
@@ -133,6 +230,8 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
                     </li>
                 ))}
             </ul>
+
+            <WhereItRuns reading={reading} />
         </ExhibitLayout>
     )
 }

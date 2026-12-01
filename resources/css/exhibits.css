@@ -252,6 +252,68 @@ a:hover > .primary {
     text-decoration-color: currentcolor;
 }
 
+/* Where it runs: what Laravel Cloud gives the process, beside what it measures, set as the certificate's facts are. */
+.runs {
+    margin-top: clamp(56px, 9vw, 112px);
+    padding-top: 20px;
+    border-top: 1px solid var(--rule);
+}
+
+.runs h2 {
+    max-width: 14em;
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+}
+
+.runs-facts {
+    display: grid;
+    gap: 28px 56px;
+    margin-top: 32px;
+}
+
+@media (min-width: 900px) {
+    .runs-facts {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.runs dl {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    font-size: 15px;
+}
+
+.runs dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+}
+
+.runs dt {
+    color: var(--ink-soft);
+}
+
+.runs .runs-head {
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.runs dd {
+    font-weight: 500;
+    text-align: right;
+}
+
+.runs .note {
+    max-width: 46em;
+    margin-top: 24px;
+}
+
 /* A server just for you. */
 .certificate {
     padding: clamp(24px, 4vw, 48px);

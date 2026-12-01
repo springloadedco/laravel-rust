@@ -14,7 +14,7 @@ use laravel::inertia::{self, Page, props};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use crate::{canvas, deploy, game, league, sand, servers};
+use crate::{canvas, cloud, game, league, load, sand, servers};
 
 static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
 /// How many copies of the gallery are open.
@@ -49,7 +49,9 @@ fn reading() -> Value {
         "tag": game::glance(),
         "league": league::glance(),
         "canvas": canvas::glance(),
-        "deploy": deploy::glance(),
+        "deploy": cloud::deployment(),
+        "compute": cloud::compute(),
+        "load": load::glance(),
     })
 }
 
