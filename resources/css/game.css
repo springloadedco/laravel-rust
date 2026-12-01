@@ -689,8 +689,9 @@ body {
         display: none;
     }
 
+    /* Under the round bar and the notice of which side you're on, which can run to two lines. */
     .feed {
-        top: calc(var(--top) + 70px);
+        top: calc(var(--top) + 146px);
         max-width: 46vw;
         font-size: 12px;
     }
