@@ -23,7 +23,7 @@ const LARAVEL_RED: u8 = 8;
 const MAX_BRUSH: u8 = 8;
 
 /// The longest name on the roster, in characters.
-const MAX_NAME: usize = 20;
+pub(crate) const MAX_NAME: usize = 20;
 
 /// What every open event stream hears about.
 #[derive(Clone)]

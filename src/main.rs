@@ -5,7 +5,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 mod canvas;
-mod room;
+mod game;
 
 struct HandleInertiaRequests;
 
@@ -16,7 +16,7 @@ impl inertia::Middleware for HandleInertiaRequests {
 }
 
 fn web(route: &mut Router) {
-    route.get("/", room::show);
+    route.get("/", game::show);
     route.get("/canvas", canvas::show);
     route.get("/events", canvas::events);
 }
@@ -26,9 +26,9 @@ fn api(route: &mut Router) {
     route.post("/votes", canvas::vote);
 }
 
-/// The room's WebSocket runs outside the web group, which it doesn't need.
+/// The game's WebSocket runs outside the web group, which it doesn't need.
 fn sockets(route: &mut Router) {
-    route.get("/room", room::connect);
+    route.get("/play", game::connect);
 }
 
 fn middleware(middleware: &mut MiddlewareConfig) {
