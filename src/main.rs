@@ -6,6 +6,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 mod canvas;
+mod deploy;
 mod game;
 mod home;
 mod league;
@@ -79,6 +80,7 @@ fn main() -> ExitCode {
         .with_head(|config, _| head(config))
         .booted(|_| async {
             home::begin();
+            deploy::begin();
             servers::warm();
         })
         .run()

@@ -104,5 +104,6 @@ A step has 16.7 ms before the next one is due.
 - Start command: `hello serve`
 - Environment: `APP_KEY` (from `hello key:generate`), `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL` set to the site's address
 - Scaling: one replica, because the exhibits live in the process's memory. A deploy starts them over.
+- The gallery says how long the deployment that put the running process live took, and how long cargo spent compiling in it (`src/deploy.rs`). It reads both from Cloud's API: the newest deployment that had begun when the process booted, and the `Finished … in` line of its build log. Set `LARAVEL_CLOUD_ENVIRONMENT_ID` and `LARAVEL_CLOUD_API_TOKEN`, a token with only the `environment.view` permission, scoped to this environment. Without them the gallery leaves it out.
 
 Requires Rust 1.99+.

@@ -5,6 +5,7 @@ import { ExhibitLayout } from '../exhibits/ExhibitLayout'
 import { track } from '../exhibits/fathom'
 import { count, megabytes, milliseconds, uptime } from '../exhibits/format'
 import { useEventStream } from '../exhibits/useEventStream'
+import { REPOSITORY } from '../game/links'
 
 type Reading = {
     here: number
@@ -15,6 +16,8 @@ type Reading = {
     tag: { people: number | null; bots: number | null }
     league: { people: number | null; matches: number | null }
     canvas: { viewers: number; pixelsPlaced: number }
+    /** The Laravel Cloud deployment that put this process live: how long it took, and cargo's share. */
+    deploy: { number: string; commit: string; seconds: number; compile: number | null } | null
 }
 
 /** `surface` is the brand colour of the exhibit's block, which its own page keeps. */
@@ -99,6 +102,20 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
                 <strong>{count(reading.here)}</strong> {reading.here === 1 ? 'copy of this page is' : 'copies of this page are'} open.
                 Each is a request this server is still answering. Everything here runs in one process, which holds{' '}
                 <strong>{megabytes(reading.memory)} MB</strong> and has been up <strong>{uptime(reading.uptime)}</strong>.
+                {reading.deploy && (
+                    <>
+                        {' '}
+                        Laravel Cloud deployed this revision,{' '}
+                        <a href={`${REPOSITORY}/commit/${reading.deploy.commit}`}>{reading.deploy.commit.slice(0, 7)}</a>, in{' '}
+                        <strong>{uptime(reading.deploy.seconds)}</strong>
+                        {reading.deploy.compile !== null && (
+                            <>
+                                , and compiling its Rust took <strong>{`${reading.deploy.compile.toFixed(2)}\u00a0s`}</strong>
+                            </>
+                        )}
+                        .
+                    </>
+                )}
             </p>
 
             <ul className="cards">

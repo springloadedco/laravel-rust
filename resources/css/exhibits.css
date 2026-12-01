@@ -163,8 +163,19 @@ a:hover > .primary {
     color: var(--ink-soft);
 }
 
-.pulse strong {
+.pulse strong,
+.pulse a {
     color: var(--ink);
+}
+
+.pulse a {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.pulse a:hover {
+    text-decoration-thickness: 2px;
 }
 
 /* The exhibits are blocks that meet edge to edge, each in a brand colour its own page keeps. */
