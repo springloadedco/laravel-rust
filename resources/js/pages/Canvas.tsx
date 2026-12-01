@@ -87,15 +87,8 @@ export default function Canvas({ size, pixels, stats: initialStats, renderMicros
 
     return (
         <main className="page">
-            <Head title="Live canvas · Laravel for Rust" />
-            <header>
-                <p className="eyebrow">Laravel for Rust</p>
-                <h1>Paint together, live.</h1>
-                <p className="lede">
-                    Everyone on this page shares one 128×128 canvas. Every pixel streams to every visitor over
-                    server-sent events from one Rust process on Laravel Cloud.
-                </p>
-            </header>
+            <Head title="Laravel for Rust" />
+            <p className="eyebrow">Laravel for Rust</p>
 
             <div className="board">
                 <canvas
@@ -154,9 +147,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 const CSS = `
     body { margin: 0; background: #0b0b0f; color: #e8e8ee; font-family: ui-sans-serif, system-ui, sans-serif; }
     .page { max-width: 680px; margin: 0 auto; padding: 40px 20px 56px; }
-    .eyebrow { color: #f53003; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; margin: 0; }
-    h1 { font-size: 36px; margin: 6px 0 10px; letter-spacing: -.02em; }
-    .lede { color: #a0a0ab; line-height: 1.55; margin: 0 0 24px; }
+    .eyebrow { color: #f53003; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; margin: 0 0 16px; }
     .board { position: relative; width: fit-content; max-width: 100%; }
     canvas { display: block; max-width: 100%; height: auto !important; aspect-ratio: 1; image-rendering: pixelated;
         border: 1px solid #2a2a33; border-radius: 6px; cursor: crosshair; touch-action: none; background: #000; }
