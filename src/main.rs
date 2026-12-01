@@ -54,7 +54,7 @@ fn middleware(middleware: &mut MiddlewareConfig) {
 }
 
 /// What every page shares when it's linked on X, LinkedIn or Slack. Each page adds its own title,
-/// description and card image (public/*.png, 1200 × 630).
+/// description and card image (public/*.png, 2400 × 1260 so they stay sharp on high-density screens).
 fn head(head: &mut HeadConfig) {
     head.defaults(
         Head::new()

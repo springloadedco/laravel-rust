@@ -146,7 +146,7 @@ fn describe() {
             .description("Every visit boots a whole new Laravel server. It renders your page, then exits. See how long yours lived.")
             .canonical()
             .meta("og:url", laravel::url::to("/server"))
-            .og_image(OgImage::new("/a-server-just-for-you.png?v=2").mime(ImageType::Png).size(1200, 630).alt("A certificate of birth and death: Server #1 lived 13.97 ms and served one person")),
+            .og_image(OgImage::new("/a-server-just-for-you.png?v=3").mime(ImageType::Png).size(2400, 1260).alt("A certificate of birth and death: Server #1 lived 13.97 ms and served one person")),
     );
 }
 

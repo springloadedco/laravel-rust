@@ -66,7 +66,7 @@ pub async fn show() -> Page {
             .description("Five live exhibits of Laravel doing in Rust what it can't do in PHP: a server for every visit, a shared sand world, two multiplayer games and a pixel canvas. One small process runs them all.")
             .canonical()
             .meta("og:url", laravel::url::to("/"))
-            .og_image(OgImage::new("/gallery.png?v=2").mime(ImageType::Png).size(1200, 630).alt("Laravel for Rust, live: five exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
+            .og_image(OgImage::new("/gallery.png?v=3").mime(ImageType::Png).size(2400, 1260).alt("Laravel for Rust, live: five exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
     );
 
     inertia::render("Home", props! { "reading" => reading() })
