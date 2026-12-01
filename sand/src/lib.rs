@@ -8,9 +8,9 @@
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
-/// The world is taller than it is wide, to fill a phone held upright.
-pub const WIDTH: usize = 216;
-pub const HEIGHT: usize = 288;
+/// The world is the shape of a widescreen, to fill a desktop window.
+pub const WIDTH: usize = 384;
+pub const HEIGHT: usize = 216;
 pub const CELLS: usize = WIDTH * HEIGHT;
 pub const TICKS_PER_SECOND: u32 = 60;
 /// Strokes are painted on every tick that this divides, and at no other time. A page that has heard
@@ -597,7 +597,7 @@ mod tests {
         world.paint(&Stroke { element: WATER, radius: 3, from: (10, 200), to: (150, 200) });
         let poured = count(&world, WATER);
 
-        for _ in 0..1500 {
+        for _ in 0..3000 {
             world.step();
         }
 

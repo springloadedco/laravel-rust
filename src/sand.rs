@@ -30,7 +30,7 @@ const MAX_POINTS: usize = 64;
 /// How many strokes may wait for the next beat. More than that are dropped.
 const MAX_WAITING: usize = 2048;
 /// How many cells the brushes of one address may cover in a second, and at once: a stroke across
-/// the world on the widest brush, or a finger held still on it for a second and a half. Past
+/// half the world on the widest brush, or a finger held still on it for a second and a half. Past
 /// this, the rest of a path is dropped until the brush has some back, so a few people pouring at
 /// once can't bury the world.
 const CELLS_PER_SECOND: f64 = 1500.0;

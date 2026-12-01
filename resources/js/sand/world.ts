@@ -121,7 +121,8 @@ export class SharedWorld {
 
     private load(snapshot: Snapshot) {
         const cells = Uint8Array.from(atob(snapshot.cells), (character) => character.charCodeAt(0))
-        if (!this.sim.loadWorld(snapshot.tick, cells)) return this.reload()
+        // A world this page's rules can't read comes from newer rules, which a fresh page loads...
+        if (!this.sim.loadWorld(snapshot.tick, cells)) return window.location.reload()
 
         this.beats = []
         this.latest = snapshot.tick

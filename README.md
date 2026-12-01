@@ -32,7 +32,7 @@ Measured with a release build on a 2-core sandbox, over 30 visits one after anot
 
 ## Sand
 
-The rules live in their own crate, `sand`, which uses whole numbers only and takes its randomness from the tick number, so a step comes out the same on every machine. The server steps one world of 62,208 cells (216 by 288, the shape of a phone held upright) 60 times a second. A page gets the whole world once, on a request that stays open, and after that only strokes and the ticks they were painted on. It steps its own copy with the same crate, built as a 25 KB WebAssembly module, and once a second compares a hash of its world with the server's. A page that falls out of step loads the world again.
+The rules live in their own crate, `sand`, which uses whole numbers only and takes its randomness from the tick number, so a step comes out the same on every machine. The server steps one world of 82,944 cells (384 by 216, the shape of a widescreen) 60 times a second. A page gets the whole world once, on a request that stays open, and after that only strokes and the ticks they were painted on. It steps its own copy with the same crate, built as a 25 KB WebAssembly module, and once a second compares a hash of its world with the server's. A page that falls out of step loads the world again.
 
 - The rules and their tests: `sand/src/lib.rs`. What the page calls: `sand/src/wasm.rs`
 - The world, its event stream, and the strokes: `src/sand.rs`
