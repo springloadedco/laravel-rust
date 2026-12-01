@@ -75,8 +75,7 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
             <header className="hero">
                 <h1>Laravel for Rust, live</h1>
                 <p>
-                    Springloaded got the crate early. We built these to find out what Laravel can do in Rust that it can't do in
-                    PHP.
+                    Springloaded built these to find out what Laravel can do in Rust that it can't do in PHP.
                 </p>
             </header>
 
