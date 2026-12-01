@@ -26,8 +26,28 @@ struct Canvas {
     started: Instant,
 }
 
+/// Palette index of Laravel red, #FF2D20.
+const LARAVEL_RED: u8 = 8;
+
+/// A fresh canvas: black, with the Laravel logo, drawn as `#`s in resources/logo.txt, in the middle.
+fn logo() -> Vec<u8> {
+    let mut pixels = vec![0; SIZE * SIZE];
+    let rows: Vec<&str> = include_str!("../resources/logo.txt").lines().collect();
+    let (top, left) = ((SIZE - rows.len()) / 2, (SIZE - rows[0].len()) / 2);
+
+    for (y, row) in rows.iter().enumerate() {
+        for (x, cell) in row.bytes().enumerate() {
+            if cell == b'#' {
+                pixels[(top + y) * SIZE + left + x] = LARAVEL_RED;
+            }
+        }
+    }
+
+    pixels
+}
+
 static CANVAS: LazyLock<Canvas> = LazyLock::new(|| Canvas {
-    pixels: Mutex::new(vec![0; SIZE * SIZE]),
+    pixels: Mutex::new(logo()),
     placed: broadcast::channel(4096).0,
     viewers: AtomicUsize::new(0),
     pixels_placed: AtomicU64::new(0),
