@@ -19,7 +19,7 @@ cargo run -- serve
 
 The pages wear Springloaded's brand, `@springloadedco/brand`: its palette, Satoshi, and light and dark that follow the system unless the toggle at the foot of the gallery picks one. Blocks are flat and square in the brand's colours, and each exhibit keeps the colour of its block in the gallery. The games follow light and dark too: their canvases paint with colours that `resources/css/game.css` and `league.css` set from the brand's palette, read through `resources/js/exhibits/palette.ts`. The package comes from Springloaded's private registry, and this repository is public, so its key isn't committed: `npm install` needs `BRAND_NPM_KEY` set, in your shell and in the Laravel Cloud build.
 
-Fathom counts visits on rust.laravel.cloud only, Inertia visits included, and the events in `track()` calls (`resources/js/exhibits/fathom.ts`): opening an exhibit from the gallery, booting another server, pouring sand, painting, joining and finishing a game, the appearance toggle, and links out to springloaded.co and the code.
+Fathom counts visits on rust.laravel.cloud only, Inertia visits included, and the events in `track()` calls (`resources/js/exhibits/fathom.ts`): opening an exhibit from the gallery, booting another server, pouring sand, voting to flip gravity, painting, joining and finishing a game, the appearance toggle, and links out to springloaded.co and the code.
 
 ## A server just for you
 
@@ -39,7 +39,7 @@ The rules live in their own crate, `sand`, which uses whole numbers only and tak
 - The page: `resources/js/pages/Sand.tsx`. Its copy of the world: `resources/js/sand/world.ts`
 - The brush, and the mark it leaves under a finger until the stroke comes back from the server: `resources/js/sand/brush.ts`, `resources/js/sand/ghost.ts`
 
-Brushes are small, at most 7 cells across, and each address may cover about 1,500 cells a second, so a few people pouring at once share the world rather than bury it. A new world has dunes with water between them and the Laravel logo, which nothing paints over. The floor drains while the world is nearly full, and every 90 seconds gravity turns over and the walls people drew turn to sand.
+Brushes are small, at most 7 cells across, and each address may cover about 1,500 cells a second, so a few people pouring at once share the world rather than bury it. A new world has dunes with water between them and the Laravel logo, which nothing paints over. The floor drains while the world is nearly full, and every 90 seconds gravity turns over and the walls people drew turn to sand. The countdown is also a vote: once two thirds of the pages open vote for it, the server turns gravity over on its next beat and says so in that beat, so every page turns it on the same tick. A world's bytes carry which way gravity points and when it last turned.
 
 Two clients that implement the protocol apart from the page's code, one of them joining late, matched the server's hash 196 times out of 196 over 100 seconds, across a turn of gravity and 3,134 requests to paint.
 

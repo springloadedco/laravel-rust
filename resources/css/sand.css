@@ -138,14 +138,54 @@ body {
     left: 8px;
 }
 
+/* The countdown is also the vote to flip gravity now. As a button it needs the chip's type back. */
 .sand-chip.is-flip {
     top: 8px;
     right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 3px 3px 12px;
+    border: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--veil-ink-soft);
+    pointer-events: auto;
 }
 
 .sand-chip.is-soon,
 .sand-chip.is-soon strong {
     background: var(--color-energy);
+    color: var(--color-charcoal);
+}
+
+.sand-vote {
+    margin-left: 6px;
+    padding: 1px 10px;
+    border-radius: 999px;
+    background: var(--color-energy);
+    font-weight: 700;
+    color: var(--color-charcoal);
+    transition: opacity var(--duration-state) ease-out;
+}
+
+.sand-chip.is-flip:hover .sand-vote {
+    opacity: 0.85;
+}
+
+.sand-chip.is-soon .sand-vote {
+    background: var(--color-charcoal);
+    color: var(--color-energy);
+}
+
+/* A vote cast is an outline, until gravity flips or it's taken back. */
+.sand-chip.is-flip[aria-pressed='true'] .sand-vote {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+    color: var(--color-energy);
+}
+
+.sand-chip.is-soon[aria-pressed='true'] .sand-vote {
     color: var(--color-charcoal);
 }
 

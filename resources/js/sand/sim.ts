@@ -17,6 +17,8 @@ type Exports = {
     tick(): number
     hash(): number
     gravity(): number
+    ticks_to_turn(): number
+    turn(): void
     render(): number
 }
 
@@ -71,6 +73,16 @@ export class Sim {
     /** Which way things fall: 1 is down the page, and -1 is up it. */
     get gravity() {
         return this.wasm.gravity()
+    }
+
+    /** How many ticks until gravity turns over by itself. */
+    get ticksToTurn() {
+        return this.wasm.ticks_to_turn() >>> 0
+    }
+
+    /** Turn gravity over now, as the server did on a beat when people voted for it. */
+    turn() {
+        this.wasm.turn()
     }
 
     /** The world as pixels, four bytes a cell. The module's memory can move, so don't keep them. */

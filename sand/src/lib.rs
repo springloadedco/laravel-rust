@@ -3,7 +3,8 @@
 //! The server steps one world, and every page steps its own copy of it with this same code, built
 //! as WebAssembly. Only strokes cross the network, so a step must come out the same everywhere:
 //! the rules use whole numbers only, and their randomness comes from the tick number. A world is
-//! its tick and its cells and nothing else, so a page that loads both carries on in step.
+//! its tick and its bytes, which hold its cells and its gravity, so a page that loads both carries
+//! on in step.
 
 #[cfg(target_arch = "wasm32")]
 mod wasm;
@@ -16,7 +17,8 @@ pub const TICKS_PER_SECOND: u32 = 60;
 /// Strokes are painted on every tick that this divides, and at no other time. A page that has heard
 /// about one of those ticks knows everything that happens before the next.
 pub const TICKS_PER_BEAT: u32 = 2;
-/// Gravity turns over this often, and the walls people drew turn to sand.
+/// Gravity turns over this long after it last did, unless people vote to turn it sooner. When it
+/// does, the walls people drew turn to sand.
 pub const FLIP_TICKS: u32 = 90 * TICKS_PER_SECOND;
 /// The widest brush, in cells from its middle. Everyone pours into one world, so a stroke stays small.
 pub const MAX_RADIUS: u16 = 3;
@@ -40,6 +42,11 @@ pub const PAINTABLE: [u8; 7] = [EMPTY, WALL, SAND, WATER, PLANT, FIRE, LAVA];
 const DUNE_WATER: usize = 32;
 /// The floor drains while more of the world than this is loose material.
 const DRAINS_ABOVE: usize = CELLS * 2 / 5;
+
+/// The bytes before the cells: a mark no cell starts with, whether gravity is up, and the tick it
+/// last turned on. Rules from before the mark can't read a world, and a page that has them loads afresh.
+const HEADER: usize = 6;
+const MARK: u8 = 0xf0;
 
 /// Set on a cell that has had its turn in a tick with an odd number, and cleared in an even one.
 const TURN: u8 = 0x80;
@@ -73,6 +80,10 @@ pub struct World {
     /// How many steps the world has taken.
     pub tick: u32,
     cells: Vec<u8>,
+    /// Which way things fall: 1 is down the page, and -1 is up it.
+    down: i32,
+    /// The tick gravity last turned over on.
+    turned_at: u32,
     /// The rules' randomness, which every step seeds from the tick.
     random: u32,
 }
@@ -80,7 +91,7 @@ pub struct World {
 impl World {
     /// A world with nothing in it.
     pub fn blank() -> Self {
-        Self { tick: 0, cells: vec![EMPTY; CELLS], random: 1 }
+        Self { tick: 0, cells: vec![EMPTY; CELLS], down: 1, turned_at: 0, random: 1 }
     }
 
     /// A world with the Laravel logo in the middle, drawn as `#`s in resources/logo.txt, over
@@ -113,7 +124,19 @@ impl World {
 
     /// Which way things fall: 1 is down the page, and -1 is up it.
     pub fn gravity(&self) -> i32 {
-        if (self.tick / FLIP_TICKS) % 2 == 0 { 1 } else { -1 }
+        self.down
+    }
+
+    /// How many ticks until gravity turns over by itself.
+    pub fn ticks_to_turn(&self) -> u32 {
+        self.turned_at.wrapping_add(FLIP_TICKS).wrapping_sub(self.tick)
+    }
+
+    /// Turn gravity over now, and turn the walls people drew to sand.
+    pub fn turn(&mut self) {
+        self.down = -self.down;
+        self.turned_at = self.tick;
+        self.crumble();
     }
 
     /// What is in a cell.
@@ -123,7 +146,7 @@ impl World {
 
     /// A number that differs when two worlds do.
     pub fn hash(&self) -> u32 {
-        let mut hash = 0x811c_9dc5 ^ self.tick;
+        let mut hash = 0x811c_9dc5 ^ self.tick ^ self.turned_at.rotate_left(16) ^ u32::from(self.down < 0);
         for cell in &self.cells {
             hash = (hash ^ u32::from(cell & KIND)).wrapping_mul(0x0100_0193);
         }
@@ -182,10 +205,6 @@ impl World {
         self.random = tick.wrapping_mul(0x9e37_79b9) ^ 0x85eb_ca6b | 1;
         let down = self.gravity();
         let had = if tick & 1 == 1 { TURN } else { 0 };
-
-        if tick > 0 && tick % FLIP_TICKS == 0 {
-            self.crumble();
-        }
         self.balance(down);
 
         // From the floor up, so that a column falls together, and from alternate sides, so that nothing leans...
@@ -218,6 +237,9 @@ impl World {
         }
 
         self.tick = tick.wrapping_add(1);
+        if self.ticks_to_turn() == 0 {
+            self.turn();
+        }
     }
 
     /// The turn mark of a cell that hasn't had its turn in the coming step.
@@ -422,11 +444,12 @@ impl World {
         }
     }
 
-    /// The cells as bytes a page can [`decode`](Self::decode). A byte's high half is what is in a run of
+    /// The world as bytes a page can [`decode`](Self::decode): the header, then the cells. A byte's high half is what is in a run of
     /// cells, and its low half is how many, from 1 to 15. A low half of 0 means the next byte
     /// holds the length, less 16.
     pub fn encode(&self) -> Vec<u8> {
-        let mut bytes = Vec::new();
+        let mut bytes = vec![MARK, u8::from(self.down < 0)];
+        bytes.extend(self.turned_at.to_le_bytes());
         let mut cells = self.cells.iter().map(|cell| cell & KIND).peekable();
 
         while let Some(kind) = cells.next() {
@@ -447,9 +470,12 @@ impl World {
 
     /// The world that [`encode`](Self::encode) wrote at this tick, if the bytes are one.
     pub fn decode(tick: u32, bytes: &[u8]) -> Option<Self> {
-        let mut world = Self { tick, cells: Vec::with_capacity(CELLS), random: 1 };
+        let [MARK, up @ (0 | 1), a, b, c, d, ..] = *bytes else { return None };
+        let down = if up == 1 { -1 } else { 1 };
+        let turned_at = u32::from_le_bytes([a, b, c, d]);
+        let mut world = Self { tick, cells: Vec::with_capacity(CELLS), down, turned_at, random: 1 };
         let waiting = world.waiting();
-        let mut bytes = bytes.iter();
+        let mut bytes = bytes[HEADER..].iter();
 
         while let Some(&byte) = bytes.next() {
             let run = match byte & 0x0f {
@@ -564,14 +590,22 @@ mod tests {
         whole.tick = FLIP_TICKS - 901;
         run(&mut whole, 601);
 
+        // People vote gravity over, which puts off its next turn by itself...
+        whole.turn();
         let mut loaded = World::decode(whole.tick, &whole.encode()).expect("its own bytes load");
         assert_eq!(loaded.hash(), whole.hash());
 
-        // Past a turn of gravity, with everything the rules do in play...
+        // Past when gravity would have turned back on the clock, with everything the rules do in play...
         run(&mut whole, 600);
         run(&mut loaded, 600);
         assert_eq!(whole.gravity(), -1);
         assert_eq!(loaded.hash(), whole.hash());
+        assert!(loaded == whole);
+
+        // And on through its next turn...
+        run(&mut whole, 4800);
+        run(&mut loaded, 4800);
+        assert_eq!(whole.gravity(), 1);
         assert!(loaded == whole);
     }
 
@@ -620,8 +654,7 @@ mod tests {
         assert_eq!(world.gravity(), 1);
 
         world.step();
-        assert_eq!((world.gravity(), world.at(40, 40)), (-1, WALL));
-        world.step();
+        assert_eq!(world.gravity(), -1);
         assert_eq!(count(&world, WALL), 0);
         assert_eq!(count(&world, LOGO), logo);
     }

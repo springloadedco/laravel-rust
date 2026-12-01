@@ -40,6 +40,7 @@ fn api(route: &mut Router) {
     route.post("/strokes", canvas::stroke);
     route.post("/votes", canvas::vote);
     route.post("/sand/strokes", sand::paint);
+    route.post("/sand/votes", sand::vote);
 }
 
 /// The games' WebSockets run outside the web group, which they don't need.

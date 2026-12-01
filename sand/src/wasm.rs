@@ -1,15 +1,15 @@
 //! What a page calls. It writes a world's bytes into the buffer, and reads pixels back.
 
-use crate::{CELLS, FLIP_TICKS, HEIGHT, Stroke, TICKS_PER_BEAT, TICKS_PER_SECOND, WIDTH, World};
+use crate::{CELLS, FLIP_TICKS, HEADER, HEIGHT, Stroke, TICKS_PER_BEAT, TICKS_PER_SECOND, WIDTH, World};
 
-/// Room for any world's bytes, which are never more than one a cell.
-static mut BUFFER: [u8; CELLS] = [0; CELLS];
+/// Room for any world's bytes, which are never more than the header and one a cell.
+static mut BUFFER: [u8; HEADER + CELLS] = [0; HEADER + CELLS];
 static mut PIXELS: [u8; CELLS * 4] = [0; CELLS * 4];
 static mut WORLD: Option<World> = None;
 
 // A page runs one thread, and no function here calls back into the page, so nothing else holds
 // any of these while a function uses it.
-fn bytes() -> &'static mut [u8; CELLS] {
+fn bytes() -> &'static mut [u8; HEADER + CELLS] {
     unsafe { &mut *(&raw mut BUFFER) }
 }
 
@@ -93,6 +93,17 @@ pub extern "C" fn hash() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn gravity() -> i32 {
     world().gravity()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ticks_to_turn() -> u32 {
+    world().ticks_to_turn()
+}
+
+/// Turn gravity over now, as the server did on a beat when people voted for it.
+#[unsafe(no_mangle)]
+pub extern "C" fn turn() {
+    world().turn();
 }
 
 /// Draws the world, and returns where its pixels are: four bytes a cell.

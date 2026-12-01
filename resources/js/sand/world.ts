@@ -1,7 +1,19 @@
 import { Sim, Stroke } from './sim'
 
-/** What the server sends on every beat. Once a second it adds the hash of its world before the strokes. */
-type Beat = { tick: number; strokes: Stroke[]; hash?: number; here?: number; stepMicros?: number }
+/**
+ * What the server sends on every beat. Once a second it adds the hash of its world before the
+ * strokes, and how the vote stands. A beat on which people voted gravity over says so.
+ */
+type Beat = {
+    tick: number
+    strokes: Stroke[]
+    turn?: boolean
+    hash?: number
+    here?: number
+    stepMicros?: number
+    votes?: number
+    votesNeeded?: number
+}
 type Snapshot = { tick: number; cells: string }
 
 export type Hud = {
@@ -14,6 +26,10 @@ export type Hud = {
     /** How often gravity turns over, in seconds. */
     flipSeconds: number
     isUpsideDown: boolean
+    /** How many people here vote to turn gravity over now, how many votes turn it, and whether this page is one. */
+    votes: number
+    votesNeeded: number
+    hasVoted: boolean
     serverStepMicros: number
     stepMicros: number
 }
@@ -43,6 +59,12 @@ export class SharedWorld {
     private here = 0
     private checks = 0
     private reloads = 0
+    /** The token the server gave this page's stream, which it votes with. */
+    private seat: string | null = null
+    private votes = 0
+    private votesNeeded = 1
+    private hasVoted = false
+    private gravity = 1
     private serverStepMicros = 0
     private stepMicros = 0
 
@@ -52,6 +74,10 @@ export class SharedWorld {
         this.disconnect()
 
         const stream = new EventSource('/sand/events')
+        stream.addEventListener('seat', (event) => {
+            this.seat = event.data
+            this.hasVoted = false
+        })
         stream.addEventListener('world', (event) => this.load(JSON.parse(event.data)))
         stream.addEventListener('beat', (event) => this.hear(JSON.parse(event.data)))
         // The browser opens the stream again by itself, and the server starts it with the world...
@@ -102,18 +128,47 @@ export class SharedWorld {
         if (stepped > 0) this.stepMicros += ((performance.now() - began) * 1000 / stepped - this.stepMicros) * 0.05
     }
 
+    /** Vote to turn gravity over, or take the vote back. The server turns it once enough people agree. */
+    async vote(turn: boolean) {
+        if (!this.seat) return
+
+        this.hasVoted = turn
+        const response = await fetch('/api/sand/votes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ token: this.seat, turn }),
+        }).catch(() => null)
+        if (!response?.ok) {
+            this.hasVoted = !turn
+            return
+        }
+
+        const tally = await response.json()
+        this.votes = tally.votes
+        this.votesNeeded = tally.votesNeeded
+        if (tally.turning) this.hasVoted = false
+    }
+
     hud(): Hud {
         const { sim } = this
-        const tick = this.hasWorld ? sim.tick : 0
+        // Votes are to turn gravity from the way it was, so they end when it turns...
+        if (this.hasWorld && sim.gravity !== this.gravity) {
+            this.gravity = sim.gravity
+            this.votes = 0
+            this.hasVoted = false
+        }
 
         return {
             status: this.status,
             here: this.here,
             checks: this.checks,
             reloads: this.reloads,
-            secondsToFlip: (sim.flipTicks - (tick % sim.flipTicks)) / sim.ticksPerSecond,
+            secondsToFlip: (this.hasWorld ? sim.ticksToTurn : sim.flipTicks) / sim.ticksPerSecond,
             flipSeconds: sim.flipTicks / sim.ticksPerSecond,
             isUpsideDown: this.hasWorld && sim.gravity < 0,
+            votes: this.votes,
+            votesNeeded: this.votesNeeded,
+            hasVoted: this.hasVoted,
             serverStepMicros: this.serverStepMicros,
             stepMicros: Math.round(this.stepMicros),
         }
@@ -145,8 +200,11 @@ export class SharedWorld {
             this.checks++
             this.here = beat.here ?? this.here
             this.serverStepMicros = beat.stepMicros ?? this.serverStepMicros
+            this.votes = beat.votes ?? this.votes
+            this.votesNeeded = beat.votesNeeded ?? this.votesNeeded
         }
 
+        if (beat.turn) this.sim.turn()
         for (const stroke of beat.strokes) this.sim.paint(stroke)
         this.applied = beat.tick
 

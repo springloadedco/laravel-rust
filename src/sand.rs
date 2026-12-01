@@ -3,19 +3,21 @@
 //! One task steps the world 60 times a second with the rules in the `sand-sim` crate. A page gets
 //! the whole world once, on a request that stays open, and after that only what people painted
 //! and when. It steps its own copy with the same rules, built as WebAssembly, and checks once a
-//! second that the two still match.
+//! second that the two still match. When enough of the people here vote for it, gravity turns
+//! over on the next beat, and the beat says so.
 
 use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
+use laravel::OrAbort as _;
 use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::sse::{Event, EventStream};
-use laravel::http::{NoContent, Request};
+use laravel::http::{Json, NoContent, Request};
 use laravel::inertia::{self, Page, props};
 use laravel::rate_limit::{self, Limit};
 use sand_sim::{HEIGHT, Stroke, TICKS_PER_BEAT, TICKS_PER_SECOND, WIDTH, World};
@@ -43,6 +45,11 @@ struct Sand {
     beats: broadcast::Sender<Arc<str>>,
     /// How many copies of the page are open.
     here: AtomicU64,
+    /// Every open copy of the page, by the secret token its stream gave it, and whether it votes to
+    /// turn gravity over.
+    seats: Mutex<HashMap<String, bool>>,
+    /// Whether gravity turns over on the next beat, because enough people voted for it.
+    turning: AtomicBool,
     strokes: AtomicU64,
     /// For each address that painted lately, how many cells it may still cover, and when.
     budgets: Mutex<HashMap<IpAddr, (f64, Instant)>>,
@@ -56,6 +63,8 @@ static SAND: LazyLock<Sand> = LazyLock::new(|| {
         waiting: Mutex::new(Vec::new()),
         beats: broadcast::channel(256).0,
         here: AtomicU64::new(0),
+        seats: Mutex::new(HashMap::new()),
+        turning: AtomicBool::new(false),
         strokes: AtomicU64::new(0),
         budgets: Mutex::new(HashMap::new()),
     }
@@ -88,6 +97,15 @@ async fn run() {
                 beat["here"] = SAND.here.load(Ordering::Relaxed).into();
                 beat["stepMicros"] = (slowest.as_micros() as u64).into();
                 slowest = Duration::ZERO;
+                let (votes, needed) = tally(&SAND.seats.lock().unwrap());
+                beat["votes"] = votes.into();
+                beat["votesNeeded"] = needed.into();
+            }
+
+            // A page turns gravity where the beat says, after its check and before the strokes...
+            if SAND.turning.swap(false, Ordering::Relaxed) {
+                world.turn();
+                beat["turn"] = true.into();
             }
 
             for stroke in &strokes {
@@ -96,7 +114,12 @@ async fn run() {
             let _ = SAND.beats.send(beat.to_string().into());
         }
 
+        let down = world.gravity();
         world.step();
+        // Votes are to turn gravity from the way it was, so they end when it turns...
+        if world.gravity() != down {
+            SAND.seats.lock().unwrap().values_mut().for_each(|vote| *vote = false);
+        }
         drop(world);
         slowest = slowest.max(started.elapsed());
     }
@@ -135,25 +158,37 @@ pub async fn show() -> Page {
     inertia::render("Sand", props! { "width" => WIDTH, "height" => HEIGHT })
 }
 
-/// One fewer copy of the page is open when its stream ends.
-struct Visit;
+/// A copy of the page with a seat, which it gives up when its stream ends.
+struct Visit(String);
 
 impl Visit {
     fn begin() -> Self {
         SAND.here.fetch_add(1, Ordering::Relaxed);
-        Self
+        let token = laravel::str::random(32);
+        SAND.seats.lock().unwrap().insert(token.clone(), false);
+        Self(token)
     }
 }
 
 impl Drop for Visit {
     fn drop(&mut self) {
         SAND.here.fetch_sub(1, Ordering::Relaxed);
+        SAND.seats.lock().unwrap().remove(&self.0);
     }
+}
+
+/// How many of the people here vote to turn gravity over, and how many votes turn it: two thirds.
+fn tally(seats: &HashMap<String, bool>) -> (usize, usize) {
+    let votes = seats.values().filter(|&&vote| vote).count();
+
+    (votes, (seats.len() * 2).div_ceil(3).max(1))
 }
 
 pub async fn events() -> EventStream {
     EventStream::channel(async move |sse| {
-        let _visit = Visit::begin();
+        let visit = Visit::begin();
+        // The token lets this page, and only this page, vote with its seat...
+        sse.send(Event::new("seat", visit.0.clone())).await?;
 
         loop {
             let (world, mut beats) = join();
@@ -238,4 +273,28 @@ fn area(stroke: &Stroke) -> f64 {
     let (dx, dy) = (stroke.from.0.abs_diff(stroke.to.0), stroke.from.1.abs_diff(stroke.to.1));
 
     across * if dx == 0 && dy == 0 { across } else { f64::from(dx.max(dy)) }
+}
+
+#[laravel::input]
+struct Vote {
+    token: String,
+    turn: bool,
+}
+
+/// Records a page's vote, and turns gravity over on the next beat once enough of the people here agree.
+pub async fn vote(request: Request) -> laravel::Result<Json<Value>> {
+    rate_limit::attempt(&format!("sand-votes:{}", request.ip()), Limit::per_second(4)).await??;
+    let Vote { token, turn } = request.parse()?;
+
+    let mut seats = SAND.seats.lock().unwrap();
+    *seats.get_mut(&token).or_abort(404)? = turn;
+
+    let (votes, needed) = tally(&seats);
+    let turning = votes >= needed;
+    if turning {
+        seats.values_mut().for_each(|vote| *vote = false);
+        SAND.turning.store(true, Ordering::Relaxed);
+    }
+
+    Ok(Json(json!({ "votes": if turning { 0 } else { votes }, "votesNeeded": needed, "turning": turning })))
 }

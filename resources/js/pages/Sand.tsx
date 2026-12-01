@@ -38,7 +38,7 @@ export default function SandPage({ width, height }: Props) {
     const about = useRef<HTMLDialogElement>(null)
     const [chosen, setChosen] = useState(ELEMENTS[0])
     const [radius, setRadius] = useState(SIZES[1].radius)
-    const { hud, hasFailed, hasPoured } = useSand(world, ghost, { element: chosen.element, radius, color: chosen.color })
+    const { hud, hasFailed, hasPoured, vote } = useSand(world, ghost, { element: chosen.element, radius, color: chosen.color })
     const live = hud?.status === 'live' ? hud : null
 
     useEffect(() => {
@@ -68,9 +68,20 @@ export default function SandPage({ width, height }: Props) {
                             <p className="sand-chip is-here">
                                 <strong>{count(live.here)}</strong> here
                             </p>
-                            <p className={live.secondsToFlip <= SOON ? 'sand-chip is-flip is-soon' : 'sand-chip is-flip'}>
+                            <button
+                                className={live.secondsToFlip <= SOON ? 'sand-chip is-flip is-soon' : 'sand-chip is-flip'}
+                                aria-pressed={live.hasVoted}
+                                title="Vote to flip gravity now. It flips once two thirds of the people here vote."
+                                onClick={() => {
+                                    if (!live.hasVoted) track('Vote to flip gravity')
+                                    vote(!live.hasVoted)
+                                }}
+                            >
                                 Gravity flips in <strong>{clock(live.secondsToFlip)}</strong>
-                            </p>
+                                <span className="sand-vote">
+                                    {live.votesNeeded === 1 ? 'Flip now' : `${live.hasVoted ? 'Voted' : 'Flip'} · ${live.votes}/${live.votesNeeded}`}
+                                </span>
+                            </button>
                             <p className="sand-chip is-sync">
                                 In step with the server · <strong>{count(live.checks)}</strong> {live.checks === 1 ? 'check' : 'checks'}
                             </p>
@@ -129,7 +140,8 @@ export default function SandPage({ width, height }: Props) {
                 </p>
                 {live && (
                     <p>
-                        Every {live.flipSeconds} seconds gravity turns over, and the walls people drew turn to sand.
+                        Gravity turns over every {live.flipSeconds} seconds, or sooner when two thirds of the people here vote
+                        for it, and the walls people drew turn to sand.
                     </p>
                 )}
                 {live && live.stepMicros > 0 && (

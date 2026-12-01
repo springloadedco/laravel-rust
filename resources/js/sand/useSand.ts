@@ -20,6 +20,7 @@ export function useSand(worldCanvas: Canvas, ghostCanvas: Canvas, tool: Tool) {
     const [hasPoured, setHasPoured] = useState(false)
     const current = useRef(tool)
     current.current = tool
+    const shared = useRef<SharedWorld | null>(null)
 
     useEffect(() => {
         let stop: (() => void) | null = null
@@ -36,6 +37,7 @@ export function useSand(worldCanvas: Canvas, ghostCanvas: Canvas, tool: Tool) {
                 const image = context.createImageData(sim.width, sim.height)
 
                 const world = new SharedWorld(sim)
+                shared.current = world
                 const ghost = new Ghost(ghostCanvas.current!, sim)
                 const brush = new Brush(canvas, sim, () => current.current, (path, tool) => {
                     ghost.add(path, tool)
@@ -77,5 +79,15 @@ export function useSand(worldCanvas: Canvas, ghostCanvas: Canvas, tool: Tool) {
         }
     }, [])
 
-    return { hud, hasFailed, hasPoured }
+    /** Vote to turn gravity over, or take the vote back. */
+    const vote = (turn: boolean) => {
+        const world = shared.current
+        if (!world) return
+
+        const voted = world.vote(turn)
+        setHud(world.hud())
+        voted.then(() => setHud(world.hud()))
+    }
+
+    return { hud, hasFailed, hasPoured, vote }
 }
