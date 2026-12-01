@@ -184,11 +184,11 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
     useEventStream<{ reading: Reading }>('/here', { reading: setReading })
 
     return (
-        <ExhibitLayout title="Laravel for Rust, live · Springloaded" isGallery>
+        <ExhibitLayout title="Laravel Rust · Springloaded" isGallery>
             <header>
                 <span className="eyebrow">Five exhibits by Springloaded</span>
                 <h1>
-                    Laravel for Rust, <span className="text-highlight">live</span>
+                    Laravel <span className="text-highlight">Rust</span>
                 </h1>
                 <p className="lede">
                     Springloaded built these to find out what Laravel can do in Rust that it can't do in PHP.

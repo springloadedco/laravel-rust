@@ -163,7 +163,7 @@ pub async fn show() -> Page {
     let started = Instant::now();
     head::merge(
         Head::new()
-            .exact_title("Pixel canvas · Laravel for Rust")
+            .exact_title("Pixel canvas · Laravel Rust")
             .og_title("Pixel canvas: paint together, live")
             .description("One canvas everyone paints on at once. Every viewer holds one open request, so strokes arrive the moment they're painted.")
             .canonical()

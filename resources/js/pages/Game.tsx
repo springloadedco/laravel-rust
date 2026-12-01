@@ -45,7 +45,7 @@ export default function GamePage({ maxName, summary }: Props) {
 
     return (
         <main className={hasCard ? 'game surface-white has-card' : 'game surface-white'}>
-            <Head title="Crab Tag · Laravel for Rust" />
+            <Head title="Crab Tag · Laravel Rust" />
             <style>{css}</style>
             <canvas ref={canvas} />
 

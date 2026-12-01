@@ -47,7 +47,7 @@ export default function SandPage({ width, height }: Props) {
 
     return (
         <div className="sand">
-            <Head title="Sand · Laravel for Rust" />
+            <Head title="Sand · Laravel Rust" />
             <style>{css}</style>
 
             <nav className="sand-nav">

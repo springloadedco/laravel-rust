@@ -17,7 +17,7 @@ type Props = {
 export function ResultCard({ result, gain, stats, ping, myName, secondsLeft }: Props) {
     const others = result.survivorCount - result.survivors.length
     const share = new URLSearchParams({
-        text: `I'm on ${gain?.points.toLocaleString() ?? 0} points in Crab Tag, a multiplayer game that runs in one Laravel for Rust process.`,
+        text: `I'm on ${gain?.points.toLocaleString() ?? 0} points in Crab Tag, a multiplayer game that runs in one Laravel Rust process.`,
         url: `${location.origin}/tag`,
     })
 

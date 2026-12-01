@@ -54,7 +54,7 @@ function Born({ server }: { server: Server }) {
 
 export default function ServerPage({ server, failure }: Props) {
     return (
-        <ExhibitLayout title="A server just for you · Laravel for Rust">
+        <ExhibitLayout title="A server just for you · Laravel Rust">
             {server ? (
                 <Born key={`${server.number}-${server.pid}`} server={server} />
             ) : (

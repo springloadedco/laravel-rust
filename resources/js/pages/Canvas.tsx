@@ -141,7 +141,7 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
     const joined = !!name && !editing
 
     return (
-        <ExhibitLayout title="Pixel canvas · Laravel for Rust">
+        <ExhibitLayout title="Pixel canvas · Laravel Rust">
             <div className="pixel">
                 <header>
                     <h1>Pixel canvas</h1>

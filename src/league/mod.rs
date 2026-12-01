@@ -530,7 +530,7 @@ pub async fn show() -> Page {
 
     head::merge(
         Head::new()
-            .exact_title("Crate League · Laravel for Rust")
+            .exact_title("Crate League · Laravel Rust")
             .og_title("Crate League: car soccer, PHP vs Rust")
             .description("Three-a-side car soccer in your browser. Pick PHP or Rust. The rules run on the server and, as WebAssembly, on your device.")
             .canonical()

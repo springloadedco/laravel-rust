@@ -141,7 +141,7 @@ pub fn routed() {
 fn describe() {
     head::merge(
         Head::new()
-            .exact_title("A server just for you · Laravel for Rust")
+            .exact_title("A server just for you · Laravel Rust")
             .og_title("A server just for you")
             .description("Every visit boots a whole new Laravel server. It renders your page, then exits. See how long yours lived.")
             .canonical()

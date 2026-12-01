@@ -18,7 +18,7 @@ export function ExhibitLayout({ title, children, isGallery = false }: Props) {
             <style>{css}</style>
 
             <nav className="exhibit-nav">
-                {isGallery ? <span>Laravel for Rust</span> : <Link href="/">← All exhibits</Link>}
+                {isGallery ? <span>Laravel Rust</span> : <Link href="/">← All exhibits</Link>}
                 <a href={SPRINGLOADED} onClick={() => track('Visit springloaded.co')}>
                     <Logotype className="logotype" />
                 </a>

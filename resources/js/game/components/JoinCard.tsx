@@ -25,7 +25,7 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
     return (
         <section className="card join">
             <header className="card-head surface-energy">
-                <p className="eyebrow">Laravel for Rust</p>
+                <p className="eyebrow">Laravel Rust</p>
                 <h1>Crab Tag</h1>
                 <p className="tagline">The crabs are loose. Don't get pinched.</p>
             </header>

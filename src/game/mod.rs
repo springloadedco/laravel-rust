@@ -452,9 +452,9 @@ pub async fn show() -> Page {
 
     head::merge(
         Head::new()
-            .exact_title("Crab Tag · Laravel for Rust")
+            .exact_title("Crab Tag · Laravel Rust")
             .og_title("Crab Tag: don't get pinched")
-            .description("Multiplayer tag in your browser, no sign-up. Crabs chase elephants, and one Laravel for Rust process moves everyone 60 times a second.")
+            .description("Multiplayer tag in your browser, no sign-up. Crabs chase elephants, and one Laravel Rust process moves everyone 60 times a second.")
             .canonical()
             .meta("og:url", laravel::url::to("/tag"))
             .og_image(OgImage::new("/crab-tag.png?v=3").mime(ImageType::Png).size(2400, 1260).alt("Crabs chasing elephants around the Crab Tag arena")),

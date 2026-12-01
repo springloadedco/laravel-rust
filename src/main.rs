@@ -60,7 +60,7 @@ fn middleware(middleware: &mut MiddlewareConfig) {
 fn head(head: &mut HeadConfig) {
     head.defaults(
         Head::new()
-            .og_site_name("Laravel for Rust · Springloaded")
+            .og_site_name("Laravel Rust · Springloaded")
             .og_type(OgType::Website)
             .og_locale("en_US")
             .twitter_card(TwitterCard::SummaryLargeImage)

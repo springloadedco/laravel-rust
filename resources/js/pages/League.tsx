@@ -52,7 +52,7 @@ export default function LeaguePage({ maxName, summary }: Props) {
 
     return (
         <main className={hasCard ? 'game surface-white has-card' : 'game surface-white'}>
-            <Head title="Crate League · Laravel for Rust" />
+            <Head title="Crate League · Laravel Rust" />
             <style>{shared}</style>
             <style>{css}</style>
             <canvas ref={canvas} />

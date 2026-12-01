@@ -7,7 +7,7 @@ import { REPOSITORY, SPRINGLOADED } from '../links'
 export function Credit({ children }: { children?: ReactNode }) {
     return (
         <p className="credit">
-            Built by <a href={SPRINGLOADED} onClick={() => track('Visit springloaded.co')}>Springloaded</a> on Laravel for Rust.{' '}
+            Built by <a href={SPRINGLOADED} onClick={() => track('Visit springloaded.co')}>Springloaded</a> on Laravel Rust.{' '}
             <a href={REPOSITORY} onClick={() => track('See the code')}>See the code</a>
             {children ? <> · {children}</> : '.'}
         </p>

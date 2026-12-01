@@ -124,7 +124,7 @@ pub fn glance() -> Value {
 pub async fn show() -> Page {
     head::merge(
         Head::new()
-            .exact_title("Sand · Laravel for Rust")
+            .exact_title("Sand · Laravel Rust")
             .og_title("Sand: one world everyone pours into")
             .description("Pour sand, water and lava into one shared world. The server and your browser step it with the same Rust, 60 times a second.")
             .canonical()
