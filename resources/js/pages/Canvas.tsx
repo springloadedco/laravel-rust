@@ -89,6 +89,10 @@ export default function Canvas({ size, pixels, stats: initialStats, renderMicros
         <main className="page">
             <Head title="Laravel for Rust" />
             <p className="eyebrow">Laravel for Rust</p>
+            <p className="about">
+                Everyone on this page shares one canvas. Every pixel goes out instantly to every open browser,
+                all from a single small Rust process on Laravel Cloud. The numbers below are live.
+            </p>
 
             <div className="board">
                 <canvas
@@ -147,7 +151,8 @@ function Stat({ value, label }: { value: string; label: string }) {
 const CSS = `
     body { margin: 0; background: #0b0b0f; color: #e8e8ee; font-family: ui-sans-serif, system-ui, sans-serif; }
     .page { max-width: 680px; margin: 0 auto; padding: 40px 20px 56px; }
-    .eyebrow { color: #f53003; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; margin: 0 0 16px; }
+    .eyebrow { color: #f53003; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; margin: 0 0 8px; }
+    .about { color: #a0a0ab; font-size: 15px; line-height: 1.55; margin: 0 0 20px; max-width: 560px; }
     .board { position: relative; width: fit-content; max-width: 100%; }
     canvas { display: block; max-width: 100%; height: auto !important; aspect-ratio: 1; image-rendering: pixelated;
         border: 1px solid #2a2a33; border-radius: 6px; cursor: crosshair; touch-action: none; background: #000; }
