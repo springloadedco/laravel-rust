@@ -65,10 +65,10 @@ pub async fn show() -> Page {
         Head::new()
             .exact_title("Laravel Rust · Springloaded")
             .og_title("Laravel Rust")
-            .description("Five live exhibits of Laravel doing in Rust what it can't do in PHP: a server for every visit, a shared sand world, two multiplayer games and a pixel canvas. One small process runs them all.")
+            .description("Five live exhibits of what Laravel makes cheap and built in when it runs in Rust: a server for every visit, a shared sand world, two multiplayer games and a pixel canvas. One small process runs them all.")
             .canonical()
             .meta("og:url", laravel::url::to("/"))
-            .og_image(OgImage::new("/gallery.png?v=4").mime(ImageType::Png).size(2400, 1260).alt("Laravel Rust: five exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
+            .og_image(OgImage::new("/gallery.png?v=5").mime(ImageType::Png).size(2400, 1260).alt("Laravel Rust: five exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
     );
 
     inertia::render("Home", props! { "reading" => reading() })

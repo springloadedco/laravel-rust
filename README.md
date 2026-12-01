@@ -1,6 +1,6 @@
 # Laravel Rust
 
-Five exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.1 with Inertia + React, by [Springloaded](https://springloaded.co). Each shows something the framework does in Rust that it can't do in PHP. One process runs all of them.
+Five exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.1 with Inertia + React, by [Springloaded](https://springloaded.co). Each shows something that Rust makes cheap, built in or the default for the framework. One process runs all of them.
 
 - **A server just for you** (`/server`): every visit boots a whole new copy of the app, which answers that one request and exits.
 - **Sand** (`/sand`): one world of falling sand that everyone pours into. The server and the page step it with the same Rust.

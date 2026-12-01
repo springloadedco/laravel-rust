@@ -43,7 +43,7 @@ function Born({ server }: { server: Server }) {
 
             <p className="explain">
                 Your visit started a new process running this whole Laravel app. It booted, listened on its own port, rendered
-                this page for you, and was stopped. PHP boots the framework for every request, but never a whole server.
+                this page for you, and was stopped. In Rust a whole server boots in a few milliseconds, cheap enough to start one for every visit.
             </p>
 
             {life && <Replay server={server} life={life} />}
