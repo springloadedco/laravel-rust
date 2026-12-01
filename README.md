@@ -80,7 +80,7 @@ With a delay added to the socket, each snapshot moved the car this far from wher
 - The client's socket, prediction, and interpolation: `resources/js/game/game.ts`
 - Drawing and controls: `resources/js/game/renderer.ts`, `resources/js/game/controls.ts`
 
-The page moves your own player right away and corrects toward the server's position a little with each snapshot, and it draws everyone else 85 ms in the past, between two snapshots. A snapshot is 18 bytes plus 7 bytes for each player in view.
+The page moves your own player right away and corrects toward the server's position a little with each snapshot, and it draws everyone else 85 ms in the past, between two snapshots. So a crab pinches an elephant when their drawings touch, on the server as on your screen: the server tests an ellipse 66 units across and 48 up and down, fitted to where the claws and ears touch, and it tests where your screen showed each artisan as well as where they are. The page says in its pings which moment of the server's clock it is drawing, and the server keeps 0.3 seconds of everyone's positions to look back through. A snapshot is 18 bytes plus 7 bytes for each player in view.
 
 ## Pixel canvas
 

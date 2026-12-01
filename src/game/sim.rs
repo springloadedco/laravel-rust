@@ -5,7 +5,7 @@
 //! artisan pinches them, and they become a crab too. The round ends when no artisans are left or
 //! when time runs out. Bots fill the arena while few people are playing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use super::bots;
 
@@ -25,8 +25,15 @@ pub const DASH_BOOST: f32 = 2.3;
 pub const DASH_SECONDS: f32 = 0.3;
 pub const ARTISAN_DASH_COOLDOWN: f32 = 3.0;
 pub const CRAB_DASH_COOLDOWN: f32 = 2.4;
-/// A crab pinches an artisan whose center is this close to its own.
-pub const PINCH_REACH: f32 = 42.0;
+/// How far apart a crab's and an artisan's centers are, across and up and down, when their
+/// drawings touch. The crab's claws and the elephant's ears reach out sideways, so they touch from
+/// further apart side by side than one above the other, and an ellipse between fits the diagonals.
+pub const PINCH_REACH: (f32, f32) = (66.0, 48.0);
+/// A player's screen shows everyone else as they were a moment ago, from the trip their snapshots
+/// take and the time the page waits to draw between them. A crab's pinches are also judged by what
+/// its screen showed, as long ago as this at most.
+pub const MAX_REWIND_SECONDS: f32 = 0.3;
+const REWIND_TICKS: usize = (MAX_REWIND_SECONDS * TICKS_PER_SECOND as f32) as usize;
 /// How long the round's first crabs stay in their shells while everyone else scatters.
 pub const HATCH_SECONDS: f32 = 3.0;
 /// How long someone who was just pinched takes to turn into a crab.
@@ -200,6 +207,10 @@ pub struct Player {
     /// This round's pinches, and seconds spent as an artisan.
     pinches: u32,
     survived: f32,
+    /// Where the player was at the end of each recent tick, latest last.
+    trail: VecDeque<(f32, f32)>,
+    /// How far behind the game's clock this player's screen shows everyone else, in seconds.
+    sight_lag: f32,
 }
 
 impl Player {
@@ -376,6 +387,16 @@ impl World {
         player.dash_ready_at = now + f64::from(cooldown);
     }
 
+    /// Notes that a player's screen shows everyone else as they were at `at` seconds on the game's
+    /// clock, so that the player's pinches are judged by what they saw.
+    pub fn sees(&mut self, id: Id, at: f64) {
+        let now = self.now;
+        let Some(player) = self.player_mut(id) else { return };
+        if at.is_finite() {
+            player.sight_lag = ((now - at) as f32).clamp(0.0, MAX_REWIND_SECONDS);
+        }
+    }
+
     /// Advances the game by one tick.
     pub fn step(&mut self) {
         self.now += f64::from(DT);
@@ -389,6 +410,12 @@ impl World {
 
         self.think();
         self.walk();
+        for player in self.players.iter_mut().flatten() {
+            if player.trail.len() > REWIND_TICKS {
+                player.trail.pop_front();
+            }
+            player.trail.push_back((player.x, player.y));
+        }
 
         if let Phase::Running { started, .. } = self.phase {
             self.pinch();
@@ -444,6 +471,8 @@ impl World {
             dash_direction: (0.0, 1.0),
             pinches: 0,
             survived: 0.0,
+            trail: VecDeque::with_capacity(REWIND_TICKS + 1),
+            sight_lag: 0.0,
         };
 
         let id = match self.free.pop() {
@@ -521,6 +550,7 @@ impl World {
             (player.crab, player.pinches, player.survived) = (false, 0, 0.0);
             (player.frozen_until, player.shielded_until, player.dash_until) = (0.0, 0.0, 0.0);
             player.dash_ready_at = 0.0;
+            player.trail.clear();
             ids.push(id);
         }
 
@@ -650,11 +680,16 @@ impl World {
     /// Turns every artisan that a crab touches into a crab.
     fn pinch(&mut self) {
         let now = self.now;
-        let crabs: Vec<(Id, f32, f32)> = self
+        // Each crab, and how many ticks ago its screen showed everyone else...
+        let crabs: Vec<(Id, f32, f32, usize)> = self
             .players()
             .filter(|(_, player)| player.crab && player.frozen_until <= now)
-            .map(|(id, player)| (id, player.x, player.y))
+            .map(|(id, player)| {
+                let rewind = (player.sight_lag * TICKS_PER_SECOND as f32).round() as usize;
+                (id, player.x, player.y, rewind)
+            })
             .collect();
+        let touches = |dx: f32, dy: f32| (dx / PINCH_REACH.0).powi(2) + (dy / PINCH_REACH.1).powi(2) <= 1.0;
 
         let mut pinched = Vec::new();
         for (who, player) in self.players.iter_mut().enumerate() {
@@ -662,8 +697,11 @@ impl World {
             if player.crab || player.shielded_until > now {
                 continue;
             }
-            let reaches = |&&(_, x, y): &&(Id, f32, f32)| {
-                (x - player.x).powi(2) + (y - player.y).powi(2) <= PINCH_REACH * PINCH_REACH
+            // ...which touched the artisan where it is now, or where that screen showed it.
+            let reaches = |&&(_, x, y, rewind): &&(Id, f32, f32, usize)| {
+                let seen = player.trail.iter().rev().nth(rewind).or(player.trail.front());
+                let (seen_x, seen_y) = seen.copied().unwrap_or((player.x, player.y));
+                touches(x - player.x, y - player.y) || touches(x - seen_x, y - seen_y)
             };
             if let Some(&(by, ..)) = crabs.iter().find(reaches) {
                 player.crab = true;
@@ -721,17 +759,22 @@ mod tests {
         let mut world = running_world();
         let (x, y) = open_spot(&world);
         let crab = world.join("Crab".into(), "crab".into()).unwrap();
+        // Side by side, the claws and the ears touch from 66 apart...
         let near = world.join("Near".into(), "near".into()).unwrap();
         let far = world.join("Far".into(), "far".into()).unwrap();
+        // ...but one above the other, the sprites are apart at 55.
+        let above = world.join("Above".into(), "above".into()).unwrap();
         place(&mut world, crab, x, y, true);
-        place(&mut world, near, x + PINCH_REACH - 2.0, y, false);
-        place(&mut world, far, x - PINCH_REACH - 8.0, y, false);
+        place(&mut world, near, x + 62.0, y, false);
+        place(&mut world, far, x - 74.0, y, false);
+        place(&mut world, above, x, y - 55.0, false);
         world.drain_events().for_each(drop);
 
         world.step();
 
         assert!(world.player(near).unwrap().crab);
         assert!(!world.player(far).unwrap().crab);
+        assert!(!world.player(above).unwrap().crab);
         let pinches: Vec<(Id, Id)> = world
             .drain_events()
             .filter_map(|event| match event {
@@ -740,6 +783,31 @@ mod tests {
             })
             .collect();
         assert_eq!(pinches, [(crab, near)]);
+    }
+
+    #[test]
+    fn a_crab_pinches_an_artisan_where_its_screen_showed_it() {
+        // The artisan runs from beside the crab while the crab can't pinch, and is out of reach by
+        // the time it can. Only a crab whose screen still shows it beside them pinches it.
+        for (lag, pinched) in [(MAX_REWIND_SECONDS, true), (0.0, false)] {
+            let mut world = running_world();
+            let (x, y) = open_spot(&world);
+            let crab = world.join("Crab".into(), "crab".into()).unwrap();
+            let runner = world.join("Runner".into(), "runner".into()).unwrap();
+            place(&mut world, crab, x, y, true);
+            place(&mut world, runner, x + 60.0, y, false);
+            world.player_mut(crab).unwrap().frozen_until = world.now + 0.25;
+            world.steer(runner, 1.0, 0.0);
+            world.sees(crab, world.now - f64::from(lag));
+
+            for _ in 0..(0.3 * TICKS_PER_SECOND as f32) as usize {
+                world.step();
+            }
+
+            let runner = world.player(runner).unwrap();
+            assert!(runner.x - x > PINCH_REACH.0 + 20.0, "the runner got away");
+            assert_eq!(runner.crab, pinched, "a crab whose screen lags {lag}s");
+        }
     }
 
     #[test]

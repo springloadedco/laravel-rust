@@ -51,6 +51,8 @@ enum Command {
     Join { viewer: u32, name: String, account: String },
     Steer { viewer: u32, x: f32, y: f32 },
     Dash { viewer: u32 },
+    /// The moment of the game's clock, in seconds, that the viewer's screen shows everyone else at.
+    Sees { viewer: u32, at: f64 },
 }
 
 /// One open connection, which watches until it joins and then plays.
@@ -193,6 +195,11 @@ impl Server {
                     self.world.dash(id);
                 }
             }
+            Command::Sees { viewer, at } => {
+                if let Some(id) = self.player_of(viewer) {
+                    self.world.sees(id, at);
+                }
+            }
         }
     }
 
@@ -223,7 +230,7 @@ impl Server {
                 "dashSeconds": sim::DASH_SECONDS,
                 "artisanDashCooldown": sim::ARTISAN_DASH_COOLDOWN,
                 "crabDashCooldown": sim::CRAB_DASH_COOLDOWN,
-                "pinchReach": sim::PINCH_REACH,
+                "pinchReach": [sim::PINCH_REACH.0, sim::PINCH_REACH.1],
                 "roundSeconds": sim::ROUND_SECONDS,
             },
         })
@@ -478,7 +485,8 @@ enum Input {
     Join { name: String, key: Option<String> },
     Steer { x: f32, y: f32 },
     Dash,
-    Ping { at: f64 },
+    /// `seen` is the moment of the game's clock, in milliseconds, that the page shows other players at.
+    Ping { at: f64, seen: Option<f64> },
 }
 
 /// Every field any input has. Serde would read `Input` as a tagged enum, but the framework turns on
@@ -491,6 +499,7 @@ struct Fields {
     x: Option<f32>,
     y: Option<f32>,
     at: Option<f64>,
+    seen: Option<f64>,
 }
 
 impl Input {
@@ -501,7 +510,7 @@ impl Input {
             "join" => Self::Join { name: fields.name?, key: fields.key },
             "steer" => Self::Steer { x: fields.x?, y: fields.y? },
             "dash" => Self::Dash,
-            "ping" => Self::Ping { at: fields.at? },
+            "ping" => Self::Ping { at: fields.at?, seen: fields.seen },
             _ => return None,
         })
     }
@@ -559,9 +568,10 @@ async fn play(socket: WebSocket) {
             }
             Some(Input::Steer { x, y }) => Command::Steer { viewer, x, y },
             Some(Input::Dash) => Command::Dash { viewer },
-            Some(Input::Ping { at }) => {
+            Some(Input::Ping { at, seen }) => {
                 let _ = outbox.try_send(Message::Text(json!({ "t": "pong", "at": at }).to_string().into()));
-                continue;
+                let Some(seen) = seen else { continue };
+                Command::Sees { viewer, at: seen / 1000.0 }
             }
             None => continue,
         };
@@ -583,7 +593,11 @@ mod tests {
     #[test]
     fn reads_inputs_with_fractions() {
         assert_eq!(Input::parse(r#"{"t":"steer","x":0.89,"y":-0.45}"#), Some(Input::Steer { x: 0.89, y: -0.45 }));
-        assert_eq!(Input::parse(r#"{"t":"ping","at":1234.5}"#), Some(Input::Ping { at: 1234.5 }));
+        assert_eq!(Input::parse(r#"{"t":"ping","at":1234.5}"#), Some(Input::Ping { at: 1234.5, seen: None }));
+        assert_eq!(
+            Input::parse(r#"{"t":"ping","at":1234.5,"seen":98765.5}"#),
+            Some(Input::Ping { at: 1234.5, seen: Some(98765.5) })
+        );
         assert_eq!(Input::parse(r#"{"t":"dash"}"#), Some(Input::Dash));
         assert_eq!(Input::parse(r#"{"t":"steer","x":1}"#), None);
     }

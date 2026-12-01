@@ -10,7 +10,8 @@ export type Rules = {
     dashSeconds: number
     artisanDashCooldown: number
     crabDashCooldown: number
-    pinchReach: number
+    /** How far apart a crab's and an artisan's centers are, across and up and down, when they touch. */
+    pinchReach: [x: number, y: number]
     roundSeconds: number
 }
 

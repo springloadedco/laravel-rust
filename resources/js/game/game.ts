@@ -119,7 +119,7 @@ export class Game {
             this.retryIn = Math.min(this.retryIn * 2, 4000)
         }
 
-        this.pinger ??= setInterval(() => this.send({ t: 'ping', at: performance.now() }), 2000)
+        this.pinger ??= setInterval(() => this.sendPing(), 2000)
     }
 
     stop() {
@@ -259,6 +259,16 @@ export class Game {
         return this.me === null ? undefined : this.latest()?.players.get(this.me)
     }
 
+    /**
+     * Times the trip to the server and back, and tells the server which moment of its clock this
+     * screen shows other players at, so it judges this player's pinches by what they saw.
+     */
+    private sendPing() {
+        const now = performance.now()
+        const seen = Number.isFinite(this.clockOffset) ? Math.round(now - this.clockOffset - INTERPOLATION_DELAY) : undefined
+        this.send({ t: 'ping', at: now, seen })
+    }
+
     private send(message: object) {
         if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message))
     }
@@ -284,6 +294,7 @@ export class Game {
                 this.me = message.id
                 this.isFull = false
                 this.own.isPlaced = false
+                this.sendPing()
                 break
             case 'full':
                 this.isFull = true
