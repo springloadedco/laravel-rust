@@ -68,7 +68,7 @@ pub async fn show() -> Page {
             .description("Five live exhibits of what Laravel Rust makes cheap and built in: a server for every visit, a shared sand world, two multiplayer games and a pixel canvas. One small process runs them all.")
             .canonical()
             .meta("og:url", laravel::url::to("/"))
-            .og_image(OgImage::new("/gallery.png?v=5").mime(ImageType::Png).size(2400, 1260).alt("Laravel Rust: five exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
+            .og_image(OgImage::new("/gallery.png?v=6").mime(ImageType::Png).size(2400, 1260).alt("Laravel Rust: five exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
     );
 
     inertia::render("Home", props! { "reading" => reading() })
