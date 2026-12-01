@@ -45,7 +45,7 @@ export default function LeaguePage({ maxName, summary }: Props) {
     }
 
     return (
-        <main className={hasCard ? 'game surface-white dark has-card' : 'game surface-white dark'}>
+        <main className={hasCard ? 'game surface-white has-card' : 'game surface-white'}>
             <Head title="Crate League · Laravel for Rust" />
             <style>{shared}</style>
             <style>{css}</style>
@@ -58,7 +58,7 @@ export default function LeaguePage({ maxName, summary }: Props) {
                     )}
 
                     {myTeam !== null && !hasCard && (
-                        <p key={myTeam} className="role" style={{ background: TEAMS[myTeam].color, color: '#fff' }}>
+                        <p key={myTeam} className="role" style={{ background: TEAMS[myTeam].color, color: TEAMS[myTeam].ink }}>
                             You play for {TEAMS[myTeam].name}. Shoot at the {TEAMS[1 - myTeam].name} goal!
                         </p>
                     )}
@@ -71,7 +71,8 @@ export default function LeaguePage({ maxName, summary }: Props) {
                     )}
 
                     {hud.goal && hud.phase !== PHASE.over && (
-                        <p key={hud.goal.at} className="goal" style={{ '--team': TEAMS[hud.goal.team].color } as CSSProperties}>
+                        <p key={hud.goal.at} className="goal" style={{ '--team': TEAMS[hud.goal.team].color, '--team-ink': TEAMS[hud.goal.team].ink } as CSSProperties}
+                        >
                             <strong>{hud.goal.isMine ? 'You scored!' : `${TEAMS[hud.goal.team].name} scores!`}</strong>
                             <span>{goalDetails(hud.goal)}</span>
                         </p>

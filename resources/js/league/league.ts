@@ -14,9 +14,10 @@ const SMOOTHING = 0.09
 const SNAP = 160
 const GOAL_SECONDS = 3.2
 
+/** The teams. Their colours are set in league.css for light and dark: `ink` is what reads on `color`. */
 export const TEAMS = [
-    { name: 'PHP', color: '#8892e8', dark: '#4f5b93' },
-    { name: 'Rust', color: '#f76b1c', dark: '#a8400a' },
+    { name: 'PHP', color: 'var(--c-team-0)', ink: 'var(--c-team-0-ink)' },
+    { name: 'Rust', color: 'var(--c-team-1)', ink: 'var(--c-team-1-ink)' },
 ]
 
 export type Seat = { name: string; isBot: boolean; goals: number; assists: number }

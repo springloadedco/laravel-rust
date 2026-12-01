@@ -1,5 +1,6 @@
-import { Head, Link } from '@inertiajs/react'
 import { FormEvent, useEffect, useRef, useState } from 'react'
+
+import { ExhibitLayout } from '../exhibits/ExhibitLayout'
 
 // PICO-8's palette, with Laravel red (#ff2d20) in place of its red. Index 0 is the background.
 const PALETTE = [
@@ -8,8 +9,6 @@ const PALETTE = [
 ]
 
 const BRUSHES = [1, 2, 4, 8]
-
-const REPOSITORY = 'https://github.com/springloadedco/laravel-rust'
 
 type Person = { name: string; pixels: number; votedToReset: boolean }
 
@@ -140,138 +139,138 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
     const joined = !!name && !editing
 
     return (
-        <main className="page">
-            <Head title="Laravel for Rust" />
-            <p className="eyebrow">
-                <Link href="/">← All exhibits</Link> · Laravel for Rust
-            </p>
-            <p className="about">
-                Everyone on this page shares one canvas. Every pixel goes out instantly to every open browser,
-                all from a single small Rust process on Laravel Cloud. The numbers below are live.{' '}
-                Built by <a href="https://springloaded.co">Springloaded</a>. <a href={REPOSITORY}>See the code</a>.
-            </p>
+        <ExhibitLayout title="Pixel canvas · Laravel for Rust">
+            <div className="pixel">
+                <header>
+                    <h1>Pixel canvas</h1>
+                    <p className="lede">
+                        Everyone on this page shares one canvas. Every pixel goes out to every open browser as it's painted, all from
+                        one small Rust process on Laravel Cloud.
+                    </p>
+                </header>
 
-            <div className="layout">
-                <section>
-                    {joined ? (
-                        <p className="identity">
-                            Drawing as <strong>{name}</strong>{' '}
-                            <button className="link" onClick={() => setEditing(true)}>
-                                change
-                            </button>
-                        </p>
-                    ) : (
-                        <form className="join" onSubmit={join}>
-                            <input
-                                ref={nameInput}
-                                value={draft}
-                                onChange={(event) => setDraft(event.target.value)}
-                                maxLength={maxName}
-                                placeholder="Your name"
-                                aria-label="Your name"
-                                autoFocus
-                            />
-                            <button type="submit" disabled={!draft.trim()}>
-                                Join to draw
-                            </button>
-                        </form>
-                    )}
-
-                    <div className="board">
-                        <canvas
-                            ref={canvas}
-                            width={size}
-                            height={size}
-                            className={joined ? '' : 'locked'}
-                            style={{ width: size * SCALE, height: size * SCALE }}
-                            onPointerDown={(event) => {
-                                if (!joined) return nameInput.current?.focus()
-                                painting.current = true
-                                last.current = null
-                                event.currentTarget.setPointerCapture(event.pointerId)
-                                paint(event)
-                            }}
-                            onPointerMove={(event) => painting.current && paint(event)}
-                            onPointerUp={() => (painting.current = false)}
-                        />
-                        {limited && <div className="limited">Slow down a little</div>}
-                    </div>
-
-                    <div className="tools">
-                        <div className="palette" role="radiogroup" aria-label="Color">
-                            {PALETTE.map((hex, index) => (
-                                <button
-                                    key={hex}
-                                    role="radio"
-                                    aria-checked={index === color}
-                                    aria-label={hex}
-                                    className={index === color ? 'swatch selected' : 'swatch'}
-                                    style={{ background: hex }}
-                                    onClick={() => setColor(index)}
-                                />
-                            ))}
-                        </div>
-                        <div className="brushes" role="radiogroup" aria-label="Brush size">
-                            {BRUSHES.map((size) => (
-                                <button
-                                    key={size}
-                                    role="radio"
-                                    aria-checked={size === brush}
-                                    aria-label={`${size} pixel brush`}
-                                    className={size === brush ? 'brush selected' : 'brush'}
-                                    onClick={() => setBrush(size)}
-                                >
-                                    <span style={{ width: size * 2 + 2, height: size * 2 + 2, background: PALETTE[color] }} />
+                <div className="layout">
+                    <section>
+                        {joined ? (
+                            <p className="identity">
+                                Drawing as <strong>{name}</strong>{' '}
+                                <button className="link" onClick={() => setEditing(true)}>
+                                    change
                                 </button>
+                            </p>
+                        ) : (
+                            <form className="join" onSubmit={join}>
+                                <input
+                                    ref={nameInput}
+                                    value={draft}
+                                    onChange={(event) => setDraft(event.target.value)}
+                                    maxLength={maxName}
+                                    placeholder="Your name"
+                                    aria-label="Your name"
+                                    autoFocus
+                                />
+                                <button type="submit" disabled={!draft.trim()}>
+                                    Join to draw
+                                </button>
+                            </form>
+                        )}
+
+                        <div className="board">
+                            <canvas
+                                ref={canvas}
+                                width={size}
+                                height={size}
+                                className={joined ? '' : 'locked'}
+                                style={{ width: size * SCALE, height: size * SCALE }}
+                                onPointerDown={(event) => {
+                                    if (!joined) return nameInput.current?.focus()
+                                    painting.current = true
+                                    last.current = null
+                                    event.currentTarget.setPointerCapture(event.pointerId)
+                                    paint(event)
+                                }}
+                                onPointerMove={(event) => painting.current && paint(event)}
+                                onPointerUp={() => (painting.current = false)}
+                            />
+                            {limited && <div className="limited">Slow down a little</div>}
+                        </div>
+
+                        <div className="tools">
+                            <div className="palette" role="radiogroup" aria-label="Color">
+                                {PALETTE.map((hex, index) => (
+                                    <button
+                                        key={hex}
+                                        role="radio"
+                                        aria-checked={index === color}
+                                        aria-label={hex}
+                                        className={index === color ? 'swatch selected' : 'swatch'}
+                                        style={{ background: hex }}
+                                        onClick={() => setColor(index)}
+                                    />
+                                ))}
+                            </div>
+                            <div className="brushes" role="radiogroup" aria-label="Brush size">
+                                {BRUSHES.map((size) => (
+                                    <button
+                                        key={size}
+                                        role="radio"
+                                        aria-checked={size === brush}
+                                        aria-label={`${size} pixel brush`}
+                                        className={size === brush ? 'brush selected' : 'brush'}
+                                        onClick={() => setBrush(size)}
+                                    >
+                                        <span style={{ width: size * 2 + 2, height: size * 2 + 2, background: PALETTE[color] }} />
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+
+                    <aside>
+                        <h2>
+                            Here now <span className={live ? 'dot live' : 'dot'} />
+                        </h2>
+                        <ul className="roster">
+                            {stats.people.map((person) => (
+                                <li key={person.name} className={person.name === name ? 'me' : ''}>
+                                    <span className="name">
+                                        {person.name}
+                                        {person.votedToReset && <span className="voted" title="Voted to reset">↺</span>}
+                                    </span>
+                                    <span className="count">{person.pixels.toLocaleString()}</span>
+                                </li>
                             ))}
-                        </div>
-                    </div>
-                </section>
+                            {stats.people.length === 0 && <li className="empty">Nobody has joined yet</li>}
+                        </ul>
+                        {stats.watching > 0 && <p className="watching">+ {stats.watching.toLocaleString()} watching</p>}
 
-                <aside>
-                    <h2>
-                        Here now <span className={live ? 'dot live' : 'dot'} />
-                    </h2>
-                    <ul className="roster">
-                        {stats.people.map((person) => (
-                            <li key={person.name} className={person.name === name ? 'me' : ''}>
-                                <span className="name">
-                                    {person.name}
-                                    {person.votedToReset && <span className="voted" title="Voted to reset">↺</span>}
-                                </span>
-                                <span className="count">{person.pixels.toLocaleString()}</span>
-                            </li>
-                        ))}
-                        {stats.people.length === 0 && <li className="empty">Nobody has joined yet</li>}
-                    </ul>
-                    {stats.watching > 0 && <p className="watching">+ {stats.watching.toLocaleString()} watching</p>}
-
-                    <div className="reset">
-                        <h2>Reset to the logo</h2>
-                        <div className="meter">
-                            <span style={{ width: `${Math.min(100, (stats.resetVotes / stats.resetVotesNeeded) * 100)}%` }} />
+                        <div className="reset">
+                            <h2>Reset to the logo</h2>
+                            <div className="meter">
+                                <span style={{ width: `${Math.min(100, (stats.resetVotes / stats.resetVotesNeeded) * 100)}%` }} />
+                            </div>
+                            <p>
+                                {stats.resetVotes} of {stats.resetVotesNeeded} {stats.resetVotesNeeded === 1 ? 'vote' : 'votes'}.
+                                Needs two thirds of the people here.
+                            </p>
+                            <button onClick={vote} disabled={!joined}>
+                                {voted ? 'Take back my vote' : 'Vote to reset'}
+                            </button>
                         </div>
-                        <p>
-                            {stats.resetVotes} of {stats.resetVotesNeeded} {stats.resetVotesNeeded === 1 ? 'vote' : 'votes'}.
-                            Needs two thirds of the people here.
-                        </p>
-                        <button onClick={vote} disabled={!joined}>
-                            {voted ? 'Take back my vote' : 'Vote to reset'}
-                        </button>
-                    </div>
-                </aside>
+                    </aside>
+                </div>
+
+                <footer className="stats">
+                    <Stat value={stats.viewers.toLocaleString()} label="connected" />
+                    <Stat value={stats.pixelsPlaced.toLocaleString()} label="pixels placed" />
+                    <Stat value={stats.requests.toLocaleString()} label="requests served" />
+                    <Stat value={`${(stats.memory / 1024 / 1024).toFixed(1)} MB`} label="server memory" />
+                    <Stat value={`${renderMicros} µs`} label="to build this page" />
+                </footer>
+
+                <style>{CSS}</style>
             </div>
-
-            <footer className="stats">
-                <Stat value={stats.viewers.toLocaleString()} label="connected" />
-                <Stat value={stats.pixelsPlaced.toLocaleString()} label="pixels placed" />
-                <Stat value={stats.requests.toLocaleString()} label="requests served" />
-                <Stat value={`${(stats.memory / 1024 / 1024).toFixed(1)} MB`} label="server memory" />
-                <Stat value={`${renderMicros} µs`} label="to build this page" />
-            </footer>
-
-            <style>{CSS}</style>
-        </main>
+        </ExhibitLayout>
     )
 }
 
@@ -291,59 +290,58 @@ function Stat({ value, label }: { value: string; label: string }) {
     )
 }
 
-// The page follows the brand's light or dark (app.css); the board and its palette are artwork.
+// The page follows the brand's light or dark (app.css). The board and its palette are artwork, in square pixels.
 const CSS = `
-    a { color: inherit; text-underline-offset: 3px; }
-    button { font: inherit; }
-    .page { max-width: 960px; margin: 0 auto; padding: 40px 20px 56px; }
-    .eyebrow { color: var(--ink-soft); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; margin: 0 0 8px; }
-    .about { color: var(--ink-soft); font-size: 15px; line-height: 1.55; margin: 0 0 24px; max-width: 640px; }
-    .layout { display: grid; grid-template-columns: minmax(0, 642px) 1fr; gap: 28px; align-items: start; }
-    @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    .pixel .layout { display: grid; grid-template-columns: minmax(0, 642px) minmax(0, 1fr); gap: 40px 56px; align-items: start; margin-top: clamp(28px, 4vw, 48px); }
+    @media (max-width: 900px) { .pixel .layout { grid-template-columns: minmax(0, 1fr); } }
 
-    .join { display: flex; gap: 8px; margin-bottom: 12px; }
-    .join input { flex: 1; min-width: 0; background: transparent; border: 1px solid var(--rule); color: var(--ink); border-radius: 999px; padding: 8px 16px; font-size: 15px; }
-    .join input::placeholder { color: var(--ink-soft); }
-    .join input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-    .join button, .reset button { background: var(--button); color: var(--button-ink); border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 700; cursor: pointer; }
-    .join button:disabled, .reset button:disabled { opacity: .4; cursor: not-allowed; }
-    .identity { margin: 0 0 12px; color: var(--ink-soft); font-size: 14px; line-height: 36px; }
-    .identity strong { color: var(--ink); }
-    .link { background: none; border: 0; color: var(--ink-soft); text-decoration: underline; cursor: pointer; padding: 0; font-size: 14px; }
+    .pixel .join { display: flex; gap: 8px; margin-bottom: 12px; }
+    .pixel .join input { flex: 1; min-width: 0; box-sizing: border-box; height: 46px; padding: 0 18px; border: 1px solid var(--ink); border-radius: 999px;
+        background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; font-weight: 500; }
+    .pixel .join input::placeholder { color: var(--ink-soft); opacity: 1; }
+    .pixel .join input:focus-visible { outline-offset: -2px; }
+    .pixel .join button, .pixel .reset button { height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--button); color: var(--button-ink);
+        font-weight: 700; white-space: nowrap; transition: opacity var(--duration-state) ease-out; }
+    .pixel .join button:hover, .pixel .reset button:hover { opacity: .85; }
+    .pixel .join button:disabled, .pixel .reset button:disabled { opacity: .4; cursor: default; }
+    .pixel .identity { margin: 0 0 12px; color: var(--ink-soft); font-size: 15px; line-height: 46px; }
+    .pixel .identity strong { color: var(--ink); }
+    .pixel .link { padding: 0; border: 0; background: none; color: var(--ink-soft); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 
-    .board { position: relative; }
-    canvas { display: block; width: 100% !important; height: auto !important; aspect-ratio: 1; image-rendering: pixelated;
-        border: 1px solid var(--rule); border-radius: 8px; cursor: crosshair; touch-action: none; background: #000; }
-    canvas.locked { cursor: not-allowed; }
-    .limited { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--energy); color: #231f20;
-        padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+    .pixel .board { position: relative; }
+    .pixel canvas { display: block; width: 100% !important; height: auto !important; aspect-ratio: 1; image-rendering: pixelated;
+        cursor: crosshair; touch-action: none; background: #000; }
+    .pixel canvas.locked { cursor: not-allowed; }
+    .pixel .limited { position: absolute; left: 50%; top: 12px; translate: -50% 0; padding: 6px 14px; border-radius: 999px;
+        background: var(--color-energy); color: var(--color-charcoal); font-size: 14px; font-weight: 700; white-space: nowrap; }
 
-    .tools { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin: 14px 0 0; }
-    .palette { display: grid; grid-template-columns: repeat(8, 28px); gap: 6px; }
-    .swatch { width: 28px; height: 28px; border: 2px solid var(--rule); border-radius: 6px; cursor: pointer; padding: 0; }
-    .swatch.selected { border-color: var(--ink); transform: scale(1.12); }
-    .brushes { display: flex; gap: 6px; }
-    .brush { width: 40px; height: 40px; display: grid; place-items: center; background: transparent; border: 2px solid var(--rule); border-radius: 8px; cursor: pointer; padding: 0; }
-    .brush.selected { border-color: var(--ink); }
-    .brush span { display: block; border-radius: 2px; outline: 1px solid var(--rule); }
+    .pixel .tools { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; margin-top: 16px; }
+    .pixel .palette { display: grid; grid-template-columns: repeat(8, 32px); gap: 4px; }
+    .pixel .swatch { width: 32px; height: 32px; padding: 0; border: 0; box-shadow: inset 0 0 0 1px var(--rule); }
+    .pixel .swatch.selected { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .pixel .brushes { display: flex; gap: 6px; }
+    .pixel .brush { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--rule); border-radius: 50%;
+        background: transparent; transition: border-color var(--duration-state) ease-out; }
+    .pixel .brush:hover { border-color: var(--ink); }
+    .pixel .brush.selected { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+    .pixel .brush span { display: block; box-shadow: 0 0 0 1px var(--rule); }
 
-    aside h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); margin: 8px 0 10px; display: flex; align-items: center; gap: 8px; }
-    .roster { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; font-size: 14px; }
-    .roster li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--rule); }
-    .roster li.me .name { font-weight: 700; background-image: linear-gradient(to top, var(--highlight)); }
-    .roster .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .roster .voted { margin-left: 6px; color: var(--ink-soft); }
-    .roster .count { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-    .roster .empty { color: var(--ink-soft); }
-    .watching { color: var(--ink-soft); font-size: 13px; margin: 8px 0 0; }
-    .reset { margin-top: 28px; }
-    .reset p { color: var(--ink-soft); font-size: 13px; line-height: 1.5; margin: 8px 0 12px; }
-    .meter { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
-    .meter span { display: block; height: 100%; background: var(--button); transition: width .3s; }
+    .pixel aside h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 18px; }
+    .pixel .roster { max-height: 360px; overflow-y: auto; font-size: 15px; }
+    .pixel .roster li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+    .pixel .roster li.me .name { font-weight: 700; background-image: linear-gradient(to top, var(--highlight)); }
+    .pixel .roster .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pixel .roster .voted { margin-left: 6px; color: var(--ink-soft); }
+    .pixel .roster .count, .pixel .roster .empty { color: var(--ink-soft); }
+    .pixel .watching { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .pixel .reset { margin-top: 36px; }
+    .pixel .reset p { margin: 10px 0 14px; color: var(--ink-soft); font-size: 14px; }
+    .pixel .meter { height: 8px; background: var(--tint); overflow: hidden; }
+    .pixel .meter span { display: block; height: 100%; background: var(--button); transition: width var(--duration-state) ease-out; }
 
-    .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: 13px; color: var(--ink-soft);
-        border-top: 1px solid var(--rule); padding-top: 16px; margin-top: 32px; font-variant-numeric: tabular-nums; }
-    .stat strong { color: var(--ink); font-weight: 700; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule); display: inline-block; }
-    .dot.live { background: #00e436; box-shadow: 0 0 8px #00e436; }
+    .pixel .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 40px; padding-top: 16px;
+        border-top: 1px solid var(--rule); color: var(--ink-soft); font-size: 14px; }
+    .pixel .stat strong { color: var(--ink); font-weight: 700; }
+    .pixel .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--rule); }
+    .pixel .dot.live { background: var(--ink); }
 `

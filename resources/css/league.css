@@ -1,4 +1,28 @@
-/* Crate League. Everything shared with Crab Tag is in game.css. */
+/*
+  Crate League. Everything shared with Crab Tag is in game.css.
+
+  The pitch is two of the brand's blocks side by side: Tech Gray for the half PHP defends and
+  Blossom for Rust's. PHP plays in Slate Gray, and Rust in the Rust orange the crabs wear.
+*/
+@reference './app.css';
+
+.game {
+    --c-pitch-0: var(--color-tech-gray);
+    --c-pitch-1: var(--color-blossom);
+    --c-team-0: var(--color-slate-gray);
+    --c-team-0-ink: #fff;
+    --c-team-1: #f4581c;
+    --c-team-1-ink: var(--color-charcoal);
+    --c-ball: #fff;
+    --c-pad: var(--color-energy);
+
+    @variant dark {
+        --c-pitch-0: var(--color-slate-600);
+        --c-pitch-1: #3f2230;
+        --c-team-0: var(--color-tech-gray);
+        --c-team-0-ink: var(--color-charcoal);
+    }
+}
 
 .scoreboard {
     position: absolute;
@@ -8,38 +32,40 @@
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 14px;
-    padding: 7px 16px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    gap: 16px;
+    padding: 8px 16px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
 }
 
 .scoreboard-team {
     display: flex;
     align-items: center;
-    gap: 10px;
-    color: var(--team);
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.scoreboard-team::before,
+.lineup-team::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--team);
 }
 
 .scoreboard-team strong {
     min-width: 1ch;
     font-size: 28px;
+    font-weight: 900;
     line-height: 1;
-    letter-spacing: 0;
     text-align: center;
 }
 
 .scoreboard-team.is-mine span {
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
+    background-image: linear-gradient(to top, var(--highlight));
 }
 
 /* The clock sits between the teams, and the second team reads score first. */
@@ -63,16 +89,15 @@
     justify-items: center;
     min-width: 5ch;
     font-size: 17px;
-    font-weight: 800;
+    font-weight: 900;
 }
 
 .scoreboard-clock small {
-    color: #ffd23f;
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 700;
 }
 
+/* A goal is a block in the colour of the team that scored. */
 .goal {
     position: absolute;
     top: 24%;
@@ -80,82 +105,39 @@
     right: 0;
     display: grid;
     justify-items: center;
-    gap: 4px;
+    gap: 8px;
     padding: 0 16px;
     text-align: center;
-    text-shadow: 0 2px 12px #000;
-    animation: goal 3.2s ease-out forwards;
+    animation: notice 3.2s linear forwards;
 }
 
 .goal strong {
-    color: var(--team);
+    padding: 8px 24px 12px;
+    background: var(--team);
+    color: var(--team-ink);
     font-size: clamp(40px, 9vw, 76px);
     font-weight: 900;
     line-height: 1;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
 }
 
 .goal span {
-    font-size: 16px;
+    padding: 5px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 15px;
     font-weight: 700;
 }
 
-@keyframes goal {
-    0% {
-        opacity: 0;
-        transform: scale(0.6);
-    }
-    7% {
-        opacity: 1;
-        transform: scale(1.08);
-    }
-    12%,
-    82% {
-        opacity: 1;
-        transform: scale(1);
-    }
-    100% {
-        opacity: 0;
-        transform: scale(1);
-    }
-}
-
-/* The boost button fills as far as the tank is full. Hold it to boost. */
+/* The boost button's ring fills as far as the tank is full. Hold it to boost. */
 .boost {
-    position: absolute;
-    right: calc(var(--right) + 10px);
-    bottom: calc(var(--bottom) + 34px);
     width: 96px;
     height: 96px;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    border: 0;
-    border-radius: 50%;
-    background:
-        radial-gradient(closest-side, #1b1b25 80%, transparent 82%),
-        conic-gradient(#ffd23f calc(var(--charge) * 360deg), rgb(255 255 255 / 0.14) 0);
-    color: var(--muted);
-    font-weight: 800;
-    font-size: 17px;
-    transition: transform 0.08s;
 }
 
 .boost.is-ready {
-    color: #fff;
-}
-
-.boost:active {
-    transform: scale(0.93);
-    background:
-        radial-gradient(closest-side, #5c4a10 80%, transparent 82%),
-        conic-gradient(#ffd23f calc(var(--charge) * 360deg), rgb(255 255 255 / 0.14) 0);
-}
-
-.boost small {
-    font-size: 11px;
-    font-weight: 600;
-    opacity: 0.75;
+    color: var(--ink);
 }
 
 .teams {
@@ -167,36 +149,42 @@
 
 .game .team {
     display: grid;
-    gap: 2px;
-    padding: 13px 10px;
+    justify-items: center;
+    gap: 1px;
+    padding: 9px 12px 10px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 999px;
     background: var(--team);
-    color: #fff;
+    color: var(--team-ink);
     font-size: 17px;
-    font-weight: 800;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    font-weight: 700;
+    transition: opacity var(--duration-state) ease-out;
+}
+
+.game .team:hover {
+    opacity: 0.85;
 }
 
 .game .team small {
     font-size: 12px;
-    font-weight: 600;
-    opacity: 0.9;
+    font-weight: 500;
 }
 
 .game .team:disabled {
-    opacity: 0.45;
+    opacity: 0.4;
     cursor: default;
 }
 
 .game .lineup-team {
     display: flex;
-    justify-content: space-between;
-    color: var(--team);
+    align-items: center;
+    gap: 6px;
 }
 
 .lineup-team span {
-    color: var(--muted);
+    margin-left: auto;
+    font-weight: 500;
+    color: var(--ink-soft);
 }
 
 .lineup {
@@ -210,22 +198,18 @@
 }
 
 .lineup small {
-    color: var(--muted);
-}
-
-.lineup .is-me {
-    color: #ffd23f;
+    color: var(--ink-soft);
 }
 
 /* Phones held upright: the scoreboard takes the top, so the sound button goes under it. */
 @media (max-width: 560px) {
     .scoreboard {
         gap: 10px;
-        padding: 7px 12px;
+        padding: 8px 12px;
     }
 
     .game .sound {
-        top: calc(var(--top) + 54px);
+        top: calc(var(--top) + 56px);
     }
 }
 
@@ -240,11 +224,5 @@
 
     .goal strong {
         font-size: 40px;
-    }
-
-    .boost {
-        width: 82px;
-        height: 82px;
-        bottom: calc(var(--bottom) + 22px);
     }
 }

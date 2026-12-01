@@ -27,8 +27,11 @@ export function ExhibitLayout({ title, children, isGallery = false }: Props) {
 
             <footer className="exhibit-footer">
                 <a className="hire surface-energy" href={SPRINGLOADED}>
-                    <strong>Want something built on Laravel?</strong>
-                    <span>Springloaded builds in PHP and now Rust. springloaded.co →</span>
+                    <span className="hire-words">
+                        <strong>Want something built on Laravel?</strong>
+                        <span>Springloaded builds in PHP, and now in Rust.</span>
+                    </span>
+                    <span className="primary">springloaded.co →</span>
                 </a>
                 <div className="exhibit-colophon">
                     <Credit />

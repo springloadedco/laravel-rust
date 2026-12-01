@@ -23,48 +23,52 @@ export function ResultCard({ result, gain, stats, ping, myName, secondsLeft }: P
 
     return (
         <section className="card result">
-            <p className="eyebrow">Round over</p>
-            <h2>
-                {result.survivorCount === 0
-                    ? `The crabs pinched everyone in ${clock(result.seconds)}`
-                    : `${result.survivorCount} ${result.survivorCount === 1 ? 'artisan' : 'artisans'} got away`}
-            </h2>
-            {result.survivorCount > 0 && (
-                <p className="survivors">
-                    {result.survivors.join(', ')}
-                    {others > 0 && ` and ${others} more`}
-                </p>
-            )}
+            <header className="card-head surface-energy">
+                <p className="eyebrow">Round over</p>
+                <h2>
+                    {result.survivorCount === 0
+                        ? `The crabs pinched everyone in ${clock(result.seconds)}`
+                        : `${result.survivorCount} ${result.survivorCount === 1 ? 'artisan' : 'artisans'} got away`}
+                </h2>
+                {result.survivorCount > 0 && (
+                    <p className="survivors">
+                        {result.survivors.join(', ')}
+                        {others > 0 && ` and ${others} more`}
+                    </p>
+                )}
+            </header>
 
-            {gain && (
-                <p className="gain">
-                    <strong>+{gain.gained.toLocaleString()}</strong> points
-                    <span>
-                        {gain.pinches} {gain.pinches === 1 ? 'pinch' : 'pinches'}
-                        {gain.survived && ', and you got away'}
-                    </span>
-                </p>
-            )}
+            <div className="card-body">
+                {gain && (
+                    <p className="gain">
+                        <strong>+{gain.gained.toLocaleString()}</strong> points
+                        <span>
+                            {gain.pinches} {gain.pinches === 1 ? 'pinch' : 'pinches'}
+                            {gain.survived && ', and you got away'}
+                        </span>
+                    </p>
+                )}
 
-            <div className="result-columns">
-                <div>
-                    <h3>Most pinches</h3>
-                    <Leaderboard leaders={result.pinchers} limit={5} myName={myName} />
+                <div className="result-columns">
+                    <div>
+                        <h3>Most pinches</h3>
+                        <Leaderboard leaders={result.pinchers} limit={5} myName={myName} />
+                    </div>
+                    <div>
+                        <h3>Most points</h3>
+                        <Leaderboard leaders={stats?.leaders ?? []} limit={5} myName={myName} />
+                    </div>
                 </div>
-                <div>
-                    <h3>Most points</h3>
-                    <Leaderboard leaders={stats?.leaders ?? []} limit={5} myName={myName} />
-                </div>
+
+                <p className="next">Next round in {Math.ceil(secondsLeft)}</p>
+
+                <ServerStats stats={stats} ping={ping} />
+                <Credit>
+                    <a href={`https://twitter.com/intent/tweet?${share}`} target="_blank" rel="noreferrer">
+                        Share your score
+                    </a>
+                </Credit>
             </div>
-
-            <p className="next">Next round in {Math.ceil(secondsLeft)}</p>
-
-            <ServerStats stats={stats} ping={ping} />
-            <Credit>
-                <a href={`https://twitter.com/intent/tweet?${share}`} target="_blank" rel="noreferrer">
-                    Share your score
-                </a>
-            </Credit>
         </section>
     )
 }

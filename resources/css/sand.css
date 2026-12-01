@@ -1,6 +1,7 @@
 /*
   Sand. The world fills the screen, and the tools sit under it where a thumb is. The page is the
   brand's White, or graphite on dark (app.css); the world is artwork and keeps its own colours.
+  What floats over the world is flat: Charcoal pills, and Energy for what wants a look.
 */
 
 html,
@@ -44,20 +45,21 @@ body {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    height: 40px;
-    padding: 0 14px;
-    font-size: 14px;
+    height: 52px;
+    margin: 0 max(16px, env(safe-area-inset-left)) 8px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 15px;
 }
 
 .sand-nav a {
     font-weight: 500;
-    color: var(--ink-soft);
+    color: var(--ink);
     text-decoration: none;
     transition: color var(--duration-state) ease-out;
 }
 
 .sand-nav a:hover {
-    color: var(--ink);
+    color: var(--ink-soft);
 }
 
 .sand-nav a:last-child {
@@ -65,13 +67,15 @@ body {
 }
 
 .sand-nav h1 {
-    font-size: 18px;
+    font-size: 22px;
     font-weight: 900;
+    letter-spacing: -0.02em;
 }
 
 .sand-nav .logotype {
     display: block;
-    height: 16px;
+    height: 18px;
+    color: var(--ink);
 }
 
 .sand-nav .logotype svg {
@@ -87,6 +91,8 @@ body {
     display: grid;
     place-items: center;
     container-type: size;
+    /* The world stands on a block of Mist, where the screen is wider or taller than it. */
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 .sand-world {
@@ -95,7 +101,6 @@ body {
     width: min(100cqw, calc(100cqh * var(--aspect)));
     aspect-ratio: var(--aspect);
     background: #0b0b11;
-    outline: 1px solid var(--rule);
 }
 
 .sand-world canvas {
@@ -117,12 +122,11 @@ body {
 .sand-chip,
 .sand-hint {
     position: absolute;
-    padding: 4px 10px;
+    padding: 4px 12px;
     border-radius: 999px;
-    background: rgb(8 8 12 / 0.62);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    font-size: 12px;
+    background: var(--color-charcoal);
+    font-size: 13px;
+    font-weight: 500;
     color: var(--veil-ink-soft);
     pointer-events: none;
 }
@@ -143,8 +147,8 @@ body {
 
 .sand-chip.is-soon,
 .sand-chip.is-soon strong {
-    background: var(--energy);
-    color: var(--color-charcoal, #231f20);
+    background: var(--color-energy);
+    color: var(--color-charcoal);
 }
 
 .sand-chip.is-sync {
@@ -159,23 +163,31 @@ body {
     height: 7px;
     margin-right: 6px;
     border-radius: 50%;
-    background: #35d07f;
+    background: var(--color-energy);
 }
 
+/* Energy for the one thing to do first. It glides in once and waits. */
 .sand-hint {
     top: 24%;
     left: 50%;
-    transform: translateX(-50%);
-    padding: 8px 16px;
+    translate: -50% 0;
+    padding: 8px 18px;
+    background: var(--color-energy);
     font-size: 15px;
     font-weight: 700;
-    color: var(--veil-ink);
-    animation: sand-hint 1.6s ease-in-out infinite;
+    color: var(--color-charcoal);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .sand-hint {
+        animation: sand-hint 600ms var(--ease-glide) backwards;
+    }
 }
 
 @keyframes sand-hint {
-    50% {
-        transform: translateX(-50%) translateY(8px);
+    from {
+        opacity: 0;
+        translate: -50% 12px;
     }
 }
 
@@ -226,11 +238,14 @@ body {
     border-radius: 50%;
     background: var(--swatch);
     box-shadow: inset 0 0 0 1px var(--rule);
-    transition: transform var(--duration-state) ease-out;
 }
 
-.sand-element:hover::before {
-    transform: scale(1.08);
+.sand-element {
+    transition: color var(--duration-state) ease-out;
+}
+
+.sand-element:hover {
+    color: var(--ink);
 }
 
 .sand-element[aria-pressed='true'] {
@@ -262,11 +277,12 @@ body {
     display: grid;
     place-items: center;
     width: 44px;
-    height: 40px;
+    height: 44px;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: 50%;
     background: transparent;
     color: var(--ink-soft);
+    transition: border-color var(--duration-state) ease-out;
 }
 
 .sand-size::before {
@@ -278,17 +294,18 @@ body {
 }
 
 .sand-size:hover {
-    border-color: var(--ink-soft);
+    border-color: var(--ink);
 }
 
 .sand-size[aria-pressed='true'] {
     border-color: var(--ink);
-    color: var(--ink);
+    background: var(--ink);
+    color: var(--surface);
 }
 
 .sand-about {
-    height: 40px;
-    padding: 0 16px;
+    height: 44px;
+    padding: 0 20px;
     border: 1px solid var(--rule);
     border-radius: 999px;
     background: none;
@@ -302,12 +319,13 @@ body {
     border-color: var(--ink);
 }
 
+/* Tailwind's reset takes a dialog's margin away, which is what centres it. */
 .sand-dialog {
     box-sizing: border-box;
-    width: min(92vw, 440px);
-    padding: 24px 22px;
+    margin: auto;
+    width: min(92vw, 480px);
+    padding: 32px 28px 28px;
     border: 0;
-    border-radius: 16px;
     line-height: 1.5;
     user-select: text;
     -webkit-user-select: text;
@@ -318,9 +336,10 @@ body {
 }
 
 .sand-dialog h2 {
-    font-size: 24px;
+    font-size: 32px;
     font-weight: 900;
-    line-height: 1.2;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
 }
 
 .sand-dialog p {
@@ -333,7 +352,7 @@ body {
     gap: 8px;
     margin-top: 16px;
     padding-top: 14px;
-    border-top: 1px dashed var(--rule);
+    border-top: 1px solid var(--rule);
     font-size: 14px;
 }
 
@@ -349,7 +368,7 @@ body {
 
 .sand-dialog dd {
     flex: none;
-    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
 }
 
 .sand-dialog .credit {
@@ -361,28 +380,19 @@ body {
     text-underline-offset: 3px;
 }
 
-.sand-close {
+/* Under .sand so its ink wins over the plain button above, which takes the page's. */
+.sand .sand-close {
     width: 100%;
-    min-height: 46px;
-    margin-top: 18px;
+    min-height: 50px;
+    margin-top: 20px;
     border: 0;
     border-radius: 999px;
     background: var(--button);
     font-weight: 700;
     color: var(--button-ink);
-    transition: background-color var(--duration-state) ease-out;
+    transition: opacity var(--duration-state) ease-out;
 }
 
 .sand-close:hover {
-    background: color-mix(in srgb, var(--button) 85%, var(--surface));
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .sand-hint {
-        animation: none;
-    }
-
-    .sand-element::before {
-        transition: none;
-    }
+    opacity: 0.85;
 }

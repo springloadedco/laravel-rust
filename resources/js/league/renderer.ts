@@ -1,18 +1,30 @@
+import { Palette } from '../exhibits/palette'
 import { STICK_RADIUS } from '../input/stick'
 import { Controls } from './controls'
-import { Drawn, Effect, League, Scene, TEAMS } from './league'
+import { Drawn, Effect, League, Scene } from './league'
 import { Pitch } from './sim'
 
-const COLORS = {
-    outside: '#08080c',
-    floor: '#15151d',
-    stripe: '#191923',
-    line: 'rgba(255, 255, 255, 0.13)',
-    wall: 'rgba(244, 237, 228, 0.6)',
-    ball: '#f4ede4',
-    ink: '#16161d',
-    boost: '#ffd23f',
-}
+/** What the page's stylesheets set for the canvas, for light and for dark: game.css and league.css. */
+const PAINT = [
+    'outside',
+    'wall',
+    'ink',
+    'paper',
+    'pitch-0',
+    'pitch-1',
+    'team-0',
+    'team-0-ink',
+    'team-1',
+    'team-1-ink',
+    'ball',
+    'pad',
+] as const
+
+type Paint = Record<(typeof PAINT)[number], string>
+
+/** The cars' and the ball's outlines and the boost's flame, the same on light and dark. */
+const OUTLINE = '#231f20'
+const FLAME = '#f4581c'
 
 /** The view never zooms out past this, so cars stay big enough to see on a phone. */
 const MIN_SCALE = 0.52
@@ -23,9 +35,13 @@ const STATUS_LINE = 26
 const CONTROLS = 70
 /** How far past the walls the view shows. */
 const MARGIN = 28
-const FONT = 'ui-rounded, ui-sans-serif, system-ui, sans-serif'
+const FONT = "Satoshi, 'Satoshi Fallback: Arial', Arial, sans-serif"
 
 type Point = { x: number; y: number }
+
+const teamColor = (paint: Paint, team: number) => (team === 0 ? paint['team-0'] : paint['team-1'])
+const teamInk = (paint: Paint, team: number) => (team === 0 ? paint['team-0-ink'] : paint['team-1-ink'])
+const halfColor = (paint: Paint, team: number) => (team === 0 ? paint['pitch-0'] : paint['pitch-1'])
 
 function circle(c: CanvasRenderingContext2D, x: number, y: number, radius: number) {
     c.beginPath()
@@ -45,6 +61,8 @@ function bound(center: number, view: number, low: number, high: number) {
  */
 export class Renderer {
     private context: CanvasRenderingContext2D
+    private palette: Palette<(typeof PAINT)[number]>
+    private paint = {} as Paint
     private camera = { x: 0, y: 0, angle: NaN }
     private trail: (Point & { at: number; speed: number })[] = []
     /** Where a spot on the pitch is on the screen. Set every frame. */
@@ -56,10 +74,12 @@ export class Renderer {
         private controls: Controls,
     ) {
         this.context = canvas.getContext('2d')!
+        this.palette = new Palette(canvas, PAINT)
     }
 
     draw(now: number, dt: number) {
         const { canvas, context: c, league } = this
+        const paint = (this.paint = this.palette.at(now))
         const ratio = Math.min(window.devicePixelRatio || 1, 2.5)
         const [width, height] = [canvas.clientWidth, canvas.clientHeight]
         if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -67,7 +87,7 @@ export class Renderer {
             canvas.height = Math.round(height * ratio)
         }
         c.setTransform(ratio, 0, 0, ratio, 0, 0)
-        c.fillStyle = COLORS.outside
+        c.fillStyle = paint.outside
         c.fillRect(0, 0, width, height)
 
         const pitch = league.pitch
@@ -117,7 +137,7 @@ export class Renderer {
         c.rotate(angle)
         c.translate(-camera.x, -camera.y)
         this.drawPitch(pitch)
-        this.drawPads(pitch, scene, now)
+        this.drawPads(pitch, scene)
         this.drawTrail(scene, pitch, now)
         for (const car of scene.cars) this.drawCar(car, pitch, now)
         this.drawBall(scene, pitch)
@@ -130,56 +150,44 @@ export class Renderer {
     }
 
     private drawPitch(pitch: Pitch) {
-        const c = this.context
+        const { context: c, paint } = this
         const { width, height, corner, goalHalf, goalDepth } = pitch
         const middle = height / 2
 
+        // Each half is a flat block in the colour of the team that defends it, so the halfway line is where they meet...
         c.save()
         c.beginPath()
         c.roundRect(0, 0, width, height, corner)
-        c.fillStyle = COLORS.floor
-        c.fill()
         c.clip()
-
-        // Mown stripes, and each team's color fading out from the goal it defends...
-        c.fillStyle = COLORS.stripe
-        for (let x = 0; x < width; x += 300) c.fillRect(x, 0, 150, height)
         for (const team of [0, 1]) {
-            const end = team === 0 ? 0 : width
-            const tint = c.createLinearGradient(end, 0, width / 2, 0)
-            tint.addColorStop(0, `${TEAMS[team].color}30`)
-            tint.addColorStop(1, `${TEAMS[team].color}00`)
-            c.fillStyle = tint
-            c.fillRect(Math.min(end, width / 2), 0, width / 2, height)
+            c.fillStyle = halfColor(paint, team)
+            c.fillRect(team * (width / 2), 0, width / 2, height)
         }
 
-        c.strokeStyle = COLORS.line
-        c.lineWidth = 4
-        c.beginPath()
-        c.moveTo(width / 2, 0)
-        c.lineTo(width / 2, height)
-        c.stroke()
+        c.strokeStyle = paint.wall
+        c.lineWidth = 3
         circle(c, width / 2, middle, 130)
         c.stroke()
         for (const end of [0, width]) c.strokeRect(end - 250, middle - goalHalf - 110, 500, (goalHalf + 110) * 2)
         c.restore()
 
-        c.strokeStyle = COLORS.wall
-        c.lineWidth = 5
+        c.strokeStyle = paint.wall
+        c.lineWidth = 6
         c.beginPath()
         c.roundRect(0, 0, width, height, corner)
         c.stroke()
 
-        // Each goal: its floor, its net, and its three walls, in the color of the team that defends it.
+        // Each goal: its floor in the color of the team that defends it, its net, and its three walls.
         for (const team of [0, 1]) {
             const [line, back] = team === 0 ? [0, -goalDepth] : [width, width + goalDepth]
-            c.fillStyle = TEAMS[team].dark
+            c.fillStyle = teamColor(paint, team)
             c.fillRect(Math.min(line, back), middle - goalHalf, goalDepth, goalHalf * 2)
             // The wall drawn across the mouth comes off again.
-            c.fillStyle = COLORS.floor
+            c.fillStyle = halfColor(paint, team)
             c.fillRect(line - 4, middle - goalHalf, 8, goalHalf * 2)
 
-            c.strokeStyle = 'rgba(255, 255, 255, 0.16)'
+            c.strokeStyle = teamInk(paint, team)
+            c.globalAlpha = 0.28
             c.lineWidth = 1.5
             c.beginPath()
             for (let y = middle - goalHalf + 25; y < middle + goalHalf; y += 25) {
@@ -192,73 +200,67 @@ export class Renderer {
                 c.lineTo(x, middle + goalHalf)
             }
             c.stroke()
+            c.globalAlpha = 1
 
-            c.strokeStyle = TEAMS[team].color
-            c.lineWidth = 7
+            c.strokeStyle = paint.wall
+            c.lineWidth = 6
             c.lineJoin = 'round'
+            c.lineCap = 'round'
             c.beginPath()
             c.moveTo(line, middle - goalHalf)
             c.lineTo(back, middle - goalHalf)
             c.lineTo(back, middle + goalHalf)
             c.lineTo(line, middle + goalHalf)
             c.stroke()
-
-            c.fillStyle = '#fff'
-            for (const side of [-1, 1]) {
-                circle(c, line, middle + goalHalf * side, 7)
-                c.fill()
-            }
         }
     }
 
-    private drawPads(pitch: Pitch, scene: Scene, now: number) {
-        const c = this.context
+    /** A pad that is ready is a disc of Energy. One that was taken is its outline until it comes back. */
+    private drawPads(pitch: Pitch, scene: Scene) {
+        const { context: c, paint } = this
+        c.strokeStyle = paint.wall
+        c.lineWidth = 3
         pitch.pads.forEach(({ x, y, isBig }, pad) => {
-            const radius = isBig ? 21 : 11
+            circle(c, x, y, isBig ? 22 : 12)
             if (!scene.pads[pad]) {
-                c.strokeStyle = 'rgba(255, 210, 63, 0.22)'
-                c.lineWidth = 3
-                circle(c, x, y, radius)
-                return c.stroke()
+                c.globalAlpha = 0.25
+                c.stroke()
+                c.globalAlpha = 1
+                return
             }
 
-            const pulse = 0.5 + 0.5 * Math.sin(now / 260 + pad)
-            c.fillStyle = `rgba(255, 210, 63, ${0.1 + 0.08 * pulse})`
-            circle(c, x, y, radius + 12 + 4 * pulse)
+            c.fillStyle = paint.pad
             c.fill()
-            c.fillStyle = COLORS.boost
-            circle(c, x, y, radius)
-            c.fill()
+            c.stroke()
         })
     }
 
     /** A fast ball leaves a streak behind it. */
     private drawTrail(scene: Scene, pitch: Pitch, now: number) {
-        const c = this.context
+        const { context: c, paint } = this
         const { x, y, vx, vy } = scene.ball
         this.trail.push({ x, y, at: now, speed: Math.hypot(vx, vy) })
         while (this.trail.length && now - this.trail[0].at > 220) this.trail.shift()
 
+        c.fillStyle = paint.ink
         for (const spot of this.trail) {
             const age = (now - spot.at) / 220
             const strength = Math.min(Math.max((spot.speed - 450) / 700, 0), 1)
             if (strength === 0) continue
-            c.fillStyle = `rgba(244, 237, 228, ${0.16 * strength * (1 - age)})`
+            c.globalAlpha = 0.14 * strength * (1 - age)
             circle(c, spot.x, spot.y, pitch.ballRadius * (1 - age * 0.5))
             c.fill()
         }
+        c.globalAlpha = 1
     }
 
     private drawBall(scene: Scene, pitch: Pitch) {
-        const c = this.context
+        const { context: c, paint } = this
         const { x, y } = scene.ball
         const radius = pitch.ballRadius
 
-        c.fillStyle = 'rgba(0, 0, 0, 0.3)'
-        circle(c, x + 4, y + 5, radius)
-        c.fill()
-        c.fillStyle = COLORS.ball
-        c.strokeStyle = COLORS.ink
+        c.fillStyle = paint.ball
+        c.strokeStyle = OUTLINE
         c.lineWidth = 3
         circle(c, x, y, radius)
         c.fill()
@@ -269,7 +271,7 @@ export class Renderer {
         c.translate(x, y)
         circle(c, 0, 0, radius - 2)
         c.clip()
-        c.fillStyle = COLORS.ink
+        c.fillStyle = OUTLINE
         for (const [spin, offset] of [[x / radius, 0], [y / radius, Math.PI / 2]]) {
             for (const side of [0, Math.PI]) {
                 const turn = spin + offset + side
@@ -281,29 +283,31 @@ export class Renderer {
     }
 
     private drawCar(car: Drawn, pitch: Pitch, now: number) {
-        const c = this.context
-        const team = TEAMS[car.team]
+        const { context: c, paint } = this
         const [half, radius] = [pitch.carHalf + pitch.carRadius, pitch.carRadius]
 
         c.save()
         c.translate(car.x, car.y)
+        // The viewer's car drives on a disc of Energy.
         if (car.isMe) {
-            c.strokeStyle = 'rgba(255, 255, 255, 0.85)'
-            c.lineWidth = 3
-            circle(c, 0, 0, half + 12)
+            c.fillStyle = paint.pad
+            c.strokeStyle = OUTLINE
+            c.lineWidth = 2.5
+            circle(c, 0, 0, half + 13)
+            c.fill()
             c.stroke()
         }
         c.rotate(car.heading)
 
         if (car.isBoosting) {
             const flame = 26 + 12 * Math.sin(now / 28 + car.seat * 2)
-            c.fillStyle = 'rgba(255, 138, 30, 0.9)'
+            c.fillStyle = FLAME
             c.beginPath()
             c.moveTo(-half + 4, -radius * 0.6)
             c.lineTo(-half - flame, 0)
             c.lineTo(-half + 4, radius * 0.6)
             c.fill()
-            c.fillStyle = COLORS.boost
+            c.fillStyle = paint.pad
             c.beginPath()
             c.moveTo(-half + 4, -radius * 0.3)
             c.lineTo(-half - flame * 0.55, 0)
@@ -311,66 +315,60 @@ export class Renderer {
             c.fill()
         }
 
-        c.fillStyle = COLORS.ink
+        c.fillStyle = OUTLINE
         for (const [x, y] of [[-19, -radius - 2], [-19, radius - 4], [15, -radius - 2], [15, radius - 4]]) {
             c.beginPath()
             c.roundRect(x - 6, y, 14, 6, 2)
             c.fill()
         }
 
-        c.fillStyle = team.color
-        c.strokeStyle = COLORS.ink
+        c.fillStyle = teamColor(paint, car.team)
+        c.strokeStyle = OUTLINE
         c.lineWidth = 2.5
         c.beginPath()
         c.roundRect(-half, -radius, half * 2, radius * 2, [9, 14, 14, 9])
         c.fill()
         c.stroke()
 
-        // A darker hood, the windshield, and a stripe down the viewer's own car.
-        c.fillStyle = team.dark
-        c.beginPath()
-        c.roundRect(half - 16, -radius + 4, 12, radius * 2 - 8, 5)
-        c.fill()
-        c.fillStyle = 'rgba(22, 22, 29, 0.82)'
+        // The windshield, in the ink that reads on the team's colour.
+        c.fillStyle = teamInk(paint, car.team)
         c.beginPath()
         c.roundRect(-2, -radius + 5, 15, radius * 2 - 10, 5)
         c.fill()
-        if (car.isMe) {
-            c.fillStyle = 'rgba(255, 255, 255, 0.9)'
-            c.fillRect(-half + 4, -3, half - 8, 6)
-        }
         c.restore()
     }
 
     /** Names are drawn on the screen, not on the pitch, so they stay the right way up. */
     private drawName(car: Drawn, pitch: Pitch, scale: number) {
-        const c = this.context
+        const { context: c, paint } = this
         const at = this.project(car.x, car.y)
-        const size = car.isMe ? 13 : 12
 
-        c.font = `${car.isMe ? 800 : 600} ${size}px ${FONT}`
+        c.font = `${car.isMe ? 700 : 500} ${car.isMe ? 13 : 12}px ${FONT}`
         c.textAlign = 'center'
         c.textBaseline = 'alphabetic'
         c.lineJoin = 'round'
-        c.lineWidth = 3
-        c.strokeStyle = 'rgba(8, 8, 12, 0.85)'
-        c.fillStyle = car.isMe ? '#fff' : TEAMS[car.team].color
-        const y = at.y - (pitch.carHalf + pitch.carRadius + (car.isMe ? 14 : 4)) * scale - 5
+        c.lineWidth = 3.5
+        c.strokeStyle = paint.paper
+        c.fillStyle = paint.ink
+        const y = at.y - (pitch.carHalf + pitch.carRadius + (car.isMe ? 15 : 4)) * scale - 5
         c.strokeText(car.isMe ? 'You' : car.name, at.x, y)
         c.fillText(car.isMe ? 'You' : car.name, at.x, y)
     }
 
     private drawEffect(effect: Effect, pitch: Pitch, now: number) {
-        const c = this.context
+        const { context: c, paint } = this
         const age = now - effect.at
 
         if (effect.kind === 'spark') {
             const t = age / 320
             if (t >= 1) return
-            c.strokeStyle = `rgba(255, 255, 255, ${0.7 * (1 - t)})`
+            c.strokeStyle = paint.ink
+            c.globalAlpha = 0.6 * (1 - t)
             c.lineWidth = 4 * (1 - t)
             circle(c, effect.x, effect.y, pitch.ballRadius + 46 * t)
-            return c.stroke()
+            c.stroke()
+            c.globalAlpha = 1
+            return
         }
 
         // A goal bursts out of the net, back into the pitch.
@@ -380,7 +378,7 @@ export class Renderer {
         for (let i = 0; i < 44; i++) {
             const direction = inward + (((i * 0.618) % 1) - 0.5) * 2.6
             const travel = (220 + ((i * 97) % 420)) * (1 - (1 - t) ** 2)
-            c.fillStyle = i % 3 === 0 ? '#fff' : TEAMS[effect.team].color
+            c.fillStyle = i % 3 === 0 ? paint.pad : teamColor(paint, effect.team)
             c.globalAlpha = 1 - t
             circle(c, effect.x + Math.cos(direction) * travel, effect.y + Math.sin(direction) * travel, (5 + (i % 5) * 2) * (1 - t * 0.6))
             c.fill()
@@ -399,8 +397,8 @@ export class Renderer {
         c.save()
         c.translate(at.x, at.y)
         c.rotate(Math.atan2(ball.y - at.y, ball.x - at.x))
-        c.fillStyle = COLORS.ball
-        c.strokeStyle = COLORS.ink
+        c.fillStyle = this.paint.ball
+        c.strokeStyle = OUTLINE
         c.lineWidth = 2
         c.beginPath()
         c.moveTo(16, 0)
@@ -418,14 +416,16 @@ export class Renderer {
         if (!origin) return
 
         const c = this.context
-        c.fillStyle = 'rgba(255, 255, 255, 0.07)'
-        c.strokeStyle = 'rgba(255, 255, 255, 0.28)'
+        c.fillStyle = c.strokeStyle = this.paint.ink
         c.lineWidth = 2
         circle(c, origin.x, origin.y, STICK_RADIUS + 14)
+        c.globalAlpha = 0.08
         c.fill()
+        c.globalAlpha = 0.35
         c.stroke()
-        c.fillStyle = 'rgba(255, 255, 255, 0.5)'
+        c.globalAlpha = 0.5
         circle(c, origin.x + x * STICK_RADIUS, origin.y + y * STICK_RADIUS, 26)
         c.fill()
+        c.globalAlpha = 1
     }
 }

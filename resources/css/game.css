@@ -1,8 +1,13 @@
 /*
-  Crab Tag. The canvas fills the screen and everything else floats over it. The game is drawn for a
-  dark page, so its root has the brand's `dark` class (graphite, light ink, Energy buttons) on both
-  appearances. --red is the game's accent, now Energy; the crabs and the board keep their colours.
+  Crab Tag, and what Crate League shares with it. The canvas fills the screen and everything else
+  floats over it as flat blocks on the page's surface, with pills for what you press. Both follow
+  the page's light or dark.
+
+  The canvas paints with the --c- variables (resources/js/exhibits/palette.ts), all from the brand's
+  palette: a Mist floor on a White page, Charcoal walls and ink, and Energy under the viewer. Two
+  colours are the games' own, as artwork: the crabs' Rust orange and the artisans' Laravel red.
 */
+@reference './app.css';
 
 html,
 body {
@@ -12,19 +17,45 @@ body {
 }
 
 .game {
-    --red: var(--energy);
     --crab: #f4581c;
-    --cream: var(--ink);
-    --muted: var(--ink-soft);
-    --panel: rgb(19 21 23 / 0.9);
-    --line: var(--rule);
+    --tint: color-mix(in srgb, var(--ink) 10%, transparent);
     --top: max(12px, env(safe-area-inset-top));
     --right: max(12px, env(safe-area-inset-right));
     --bottom: max(12px, env(safe-area-inset-bottom));
     --left: max(12px, env(safe-area-inset-left));
 
+    --c-outside: #fff;
+    --c-floor: var(--color-tech-gray-100);
+    --c-grid: var(--color-tech-gray-200);
+    --c-mark: #fff;
+    --c-wall: var(--color-charcoal);
+    --c-ink: var(--color-charcoal);
+    --c-ink-soft: var(--color-slate-450);
+    --c-paper: #fff;
+    --c-me: var(--color-energy);
+    --c-pillar-1: var(--color-slate-gray);
+    --c-pillar-2: var(--color-tech-gray);
+    --c-pillar-3: var(--color-energy);
+    --c-pillar-4: var(--color-blossom-600);
+
+    @variant dark {
+        --c-outside: var(--color-slate-750);
+        --c-floor: var(--color-slate-700);
+        --c-grid: var(--color-slate-650);
+        --c-mark: var(--color-slate-650);
+        --c-wall: var(--color-tech-gray);
+        --c-ink: var(--color-tech-gray-100);
+        --c-ink-soft: var(--color-slate-300);
+        --c-paper: var(--color-slate-750);
+        --c-pillar-1: var(--color-slate-gray);
+        --c-pillar-2: var(--color-slate-500);
+        --c-pillar-3: var(--color-energy);
+        --c-pillar-4: #3f2230;
+    }
+
     position: fixed;
     inset: 0;
+    font-variant-numeric: tabular-nums;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -41,8 +72,9 @@ body {
 }
 
 :where(.game) a {
-    color: var(--cream);
-    text-underline-offset: 2px;
+    color: inherit;
+    font-weight: 500;
+    text-underline-offset: 3px;
 }
 
 :where(.game) button {
@@ -63,7 +95,6 @@ body {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    font-variant-numeric: tabular-nums;
 }
 
 .hud button,
@@ -71,6 +102,15 @@ body {
 .hud input,
 .hud .card {
     pointer-events: auto;
+}
+
+/* A card has the page to itself: the game behind it steps back. */
+.has-card .hud::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--surface);
+    opacity: 0.72;
 }
 
 /* Both sides' numbers and the clock, top center. */
@@ -82,19 +122,16 @@ body {
     display: grid;
     justify-items: center;
     gap: 4px;
-    padding: 8px 12px 6px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    padding: 8px 14px 6px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
 }
 
 .round-sides {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-weight: 800;
+    font-weight: 900;
     font-size: 17px;
 }
 
@@ -113,7 +150,6 @@ body {
 }
 
 .round-side.is-crabs {
-    color: var(--crab);
     justify-content: flex-end;
 }
 
@@ -127,14 +163,13 @@ body {
 }
 
 .round-side.is-artisans::before {
-    background: var(--cream);
+    background: var(--ink);
 }
 
 .round-meter {
     width: clamp(84px, 24vw, 200px);
     height: 8px;
-    border-radius: 4px;
-    background: var(--cream);
+    background: var(--ink);
     overflow: hidden;
 }
 
@@ -142,76 +177,96 @@ body {
     display: block;
     height: 100%;
     background: var(--crab);
-    transition: width 0.25s ease-out;
+    transition: width var(--duration-state) ease-out;
 }
 
 .round-time {
     font-size: 13px;
-    font-weight: 700;
-    color: var(--muted);
-    letter-spacing: 0.02em;
+    font-weight: 500;
+    color: var(--ink-soft);
 }
 
-/* Which side the viewer is on. It shows when the side changes, then fades. */
-.role {
+/* Which side the viewer is on. It glides in when the side changes, then fades. */
+.role,
+.connection {
     position: absolute;
     top: calc(var(--top) + 76px);
     left: 50%;
     width: max-content;
     max-width: calc(100% - 32px);
-    transform: translateX(-50%);
-    padding: 8px 14px;
+    --notice-x: -50%;
+    translate: -50% 0;
+    padding: 8px 16px;
     border-radius: 999px;
-    background: var(--cream);
-    color: #16161d;
-    font-weight: 800;
+    background: var(--ink);
+    color: var(--surface);
+    font-weight: 700;
     font-size: 15px;
     text-align: center;
-    animation: role 4s ease-out forwards;
+}
+
+.role {
+    animation: notice 4s linear forwards;
 }
 
 .role.is-crab {
     background: var(--crab);
-    color: #fff;
+    color: var(--color-charcoal);
 }
 
-@keyframes role {
-    0% {
-        opacity: 0;
-        transform: translateX(-50%) scale(0.8);
-    }
-    6% {
+@keyframes notice {
+    0%,
+    85% {
         opacity: 1;
-        transform: translateX(-50%) scale(1.06);
-    }
-    10%,
-    80% {
-        opacity: 1;
-        transform: translateX(-50%) scale(1);
     }
     100% {
         opacity: 0;
-        transform: translateX(-50%) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes notice {
+        0% {
+            opacity: 0;
+            translate: var(--notice-x, 0) 10px;
+            animation-timing-function: var(--ease-glide);
+        }
+        15%,
+        85% {
+            opacity: 1;
+            translate: var(--notice-x, 0) 0;
+        }
+        100% {
+            opacity: 0;
+            translate: var(--notice-x, 0) 0;
+        }
     }
 }
 
 .hatching {
     position: absolute;
     top: 19%;
-    left: 0;
-    right: 0;
+    left: 50%;
+    translate: -50% 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 32px);
     display: grid;
     justify-items: center;
     gap: 2px;
-    font-weight: 800;
+    padding: 12px 28px 16px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    font-weight: 700;
     font-size: 17px;
-    text-shadow: 0 2px 10px #000;
+    text-align: center;
 }
 
 .hatching strong {
-    font-size: 76px;
+    font-size: 88px;
+    font-weight: 900;
     line-height: 1;
-    color: var(--crab);
+    letter-spacing: -0.02em;
 }
 
 /* Who pinched whom, top left. */
@@ -220,43 +275,49 @@ body {
     top: var(--top);
     left: var(--left);
     display: grid;
+    justify-items: start;
     gap: 4px;
     max-width: 30vw;
     font-size: 13px;
-    color: var(--muted);
-    text-shadow: 0 1px 4px #000;
+    color: var(--ink-soft);
 }
 
 .feed li {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 2px 8px;
+    background: var(--surface);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    animation: feed 0.2s ease-out;
 }
 
-.feed .is-mine {
-    color: var(--energy);
+/* The brand's highlighter, held still, marks the lines about the viewer. */
+.feed .is-mine,
+.leaders .is-me .leaders-name,
+.lineup .is-me .leaders-name,
+.gain strong {
+    background-image: linear-gradient(to top, var(--highlight));
+    color: var(--ink);
     font-weight: 700;
-}
-
-@keyframes feed {
-    from {
-        opacity: 0;
-        transform: translateX(-8px);
-    }
 }
 
 .sound {
     position: absolute;
     top: var(--top);
     right: var(--right);
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--panel);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
+    padding: 7px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    transition: color var(--duration-state) ease-out;
+}
+
+.sound:hover {
+    color: var(--ink);
 }
 
 .side-board {
@@ -264,20 +325,16 @@ body {
     top: calc(var(--top) + 48px);
     right: var(--right);
     width: 190px;
-    padding: 10px 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 12px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
     font-size: 13px;
 }
 
 .game h3 {
     margin-bottom: 6px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
 }
 
 .leaders {
@@ -295,12 +352,12 @@ body {
 .leaders li::before {
     content: counter(place);
     width: 1.2ch;
-    color: var(--muted);
+    color: var(--ink-soft);
 }
 
 .leaders-name {
-    flex: 1;
     min-width: 0;
+    margin-right: auto;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -310,36 +367,23 @@ body {
     font-weight: 700;
 }
 
-.leaders .is-me {
-    color: var(--energy);
-}
-
 .leaders .leaders-empty {
-    color: var(--muted);
+    color: var(--ink-soft);
 }
 
 .leaders .leaders-empty::before {
     content: none;
 }
 
-.connection {
-    position: absolute;
-    top: calc(var(--top) + 76px);
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 8px 14px;
-    border-radius: 999px;
-    background: var(--energy);
-    color: #16161d;
-    font-weight: 700;
-    font-size: 14px;
-}
-
-/* The dash button fills as the dash recovers. */
-.dash {
+/*
+  The dash button. A ring fills as the dash recovers, and the button turns Energy when it's ready.
+  Energy against a pale floor barely shows an edge, so the button keeps a Charcoal rim.
+*/
+.dash,
+.boost {
     position: absolute;
     right: calc(var(--right) + 10px);
-    bottom: calc(var(--bottom) + 34px);
+    bottom: calc(var(--bottom) + 44px);
     width: 92px;
     height: 92px;
     display: grid;
@@ -348,157 +392,174 @@ body {
     border: 0;
     border-radius: 50%;
     background:
-        radial-gradient(closest-side, #1b1e20 82%, transparent 84%),
-        conic-gradient(var(--red) calc(var(--charge) * 360deg), rgb(255 255 255 / 0.14) 0);
-    color: var(--muted);
-    font-weight: 800;
+        radial-gradient(closest-side, var(--surface) calc(100% - 7px), transparent calc(100% - 6px)),
+        conic-gradient(var(--ink) calc(var(--charge) * 360deg), var(--rule) 0), var(--surface);
+    color: var(--ink-soft);
+    font-weight: 900;
     font-size: 17px;
-    transition: transform 0.08s;
 }
 
-.dash.is-ready {
-    color: var(--button-ink);
-    background:
-        radial-gradient(closest-side, var(--red) 82%, transparent 84%),
-        conic-gradient(#fff 360deg, #fff 0);
-    box-shadow: 0 0 26px rgb(255 242 0 / 0.4);
+.dash.is-ready,
+.boost:active {
+    background: var(--color-energy);
+    color: var(--color-charcoal);
+    box-shadow: inset 0 0 0 2px var(--color-charcoal);
 }
 
-.dash:active {
-    transform: scale(0.93);
-}
-
-.dash small {
-    font-size: 11px;
-    font-weight: 600;
-    opacity: 0.75;
+.dash small,
+.boost small {
+    font-size: 12px;
+    font-weight: 500;
 }
 
 .status-line {
     position: absolute;
-    left: 0;
-    right: 0;
+    left: 50%;
     bottom: var(--bottom);
-    padding: 0 12px;
-    text-align: center;
-    font-size: 11px;
-    color: var(--muted);
-    text-shadow: 0 1px 4px #000;
+    translate: -50% 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    padding: 3px 14px;
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 12px;
+    color: var(--ink-soft);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 
-/* The join and result cards sit in the middle, and scroll on short screens. */
+/*
+  The join and result cards sit in the middle, and scroll on short screens: a block in the game's
+  own brand colour that names it, over a White block with the rest.
+*/
 .card {
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%);
+    translate: -50% -50%;
     box-sizing: border-box;
-    width: min(440px, calc(100% - 24px));
+    width: min(460px, calc(100% - 24px));
     max-height: calc(100% - var(--top) - var(--bottom) - 8px);
     overflow-y: auto;
-    padding: 24px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 24px 80px rgb(0 0 0 / 0.6);
+    background: var(--surface);
+    border: 1px solid var(--rule);
     user-select: text;
     -webkit-user-select: text;
-    animation: card 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .card {
+        animation: card 600ms var(--ease-glide) backwards;
+    }
 }
 
 @keyframes card {
     from {
         opacity: 0;
-        transform: translate(-50%, -46%);
+        translate: -50% calc(-50% + 16px);
     }
 }
 
+.card-head,
+.card-body {
+    padding: 24px 28px;
+}
+
 .eyebrow {
-    color: var(--red);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 14px;
+    font-weight: 500;
 }
 
 .card h1 {
-    margin-top: 4px;
-    font-size: 46px;
+    margin-top: 6px;
+    font-size: 56px;
     font-weight: 900;
     line-height: 1;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
 }
 
 .card h2 {
     margin-top: 6px;
-    font-size: 24px;
-    font-weight: 800;
-    line-height: 1.15;
+    font-size: 30px;
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
 }
 
-.tagline {
-    margin-top: 8px;
-    color: var(--muted);
-    font-size: 16px;
+.tagline,
+.survivors {
+    margin-top: 10px;
+    color: var(--ink-soft);
+    font-size: 17px;
+    line-height: 1.4;
 }
 
 .card form {
     display: flex;
     gap: 8px;
-    margin-top: 18px;
 }
 
 /* 16px or more, or iOS zooms the page when the field takes focus. */
 .card input {
     flex: 1;
+    box-sizing: border-box;
     min-width: 0;
-    padding: 13px 14px;
-    border: 1px solid rgb(255 255 255 / 0.18);
-    border-radius: 12px;
-    background: rgb(0 0 0 / 0.25);
-    color: var(--cream);
+    height: 50px;
+    padding: 0 20px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
     font: inherit;
     font-size: 17px;
-    font-weight: 600;
-    outline: none;
+    font-weight: 500;
 }
 
-.card input:focus {
-    border-color: var(--red);
+/* The focus ring sits on the field's own edge. */
+.card input:focus-visible {
+    outline-offset: -2px;
+}
+
+.card input::placeholder {
+    color: var(--ink-soft);
+    opacity: 1;
 }
 
 .game .primary {
-    padding: 13px 22px;
+    height: 50px;
+    padding: 0 28px;
     border: 0;
     border-radius: 999px;
     background: var(--button);
     color: var(--button-ink);
     font-size: 17px;
-    font-weight: 800;
+    font-weight: 700;
+    transition: opacity var(--duration-state) ease-out;
+}
+
+.game .primary:hover {
+    opacity: 0.85;
 }
 
 .game .primary:disabled {
-    opacity: 0.45;
+    opacity: 0.4;
     cursor: default;
 }
 
 .notice {
     margin-top: 10px;
-    color: var(--energy);
     font-size: 14px;
+    font-weight: 700;
 }
 
 .rules {
     display: grid;
     gap: 8px;
-    margin-top: 18px;
-    font-size: 14px;
-    line-height: 1.35;
+    margin-top: 20px;
+    font-size: 15px;
+    line-height: 1.4;
 }
 
 .rules li {
@@ -509,11 +570,12 @@ body {
 .rules li::before {
     content: '';
     flex: none;
+    box-sizing: border-box;
     width: 12px;
     height: 12px;
-    margin-top: 3px;
+    margin-top: 4px;
     border-radius: 50%;
-    background: var(--cream);
+    background: var(--ink);
 }
 
 .rules .is-crab::before {
@@ -521,39 +583,34 @@ body {
 }
 
 .rules .is-points::before {
-    background: var(--energy);
+    background: var(--color-energy);
+    border: 1.5px solid var(--ink);
 }
 
 .controls-help {
     margin-top: 12px;
-    font-size: 13px;
-    color: var(--muted);
+    font-size: 14px;
+    color: var(--ink-soft);
 }
 
 .server-stats {
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
     font-size: 13px;
     line-height: 1.5;
-    color: var(--muted);
+    color: var(--ink-soft);
 }
 
 .server-stats strong {
-    color: var(--cream);
+    color: var(--ink);
 }
 
 .credit {
     margin-top: 8px;
     font-size: 13px;
     line-height: 1.5;
-    color: var(--muted);
-}
-
-.survivors {
-    margin-top: 6px;
-    font-size: 14px;
-    color: var(--muted);
+    color: var(--ink-soft);
 }
 
 .gain {
@@ -561,32 +618,31 @@ body {
     flex-wrap: wrap;
     align-items: baseline;
     gap: 6px;
-    margin-top: 14px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: rgb(255 210 63 / 0.1);
-    color: var(--energy);
     font-weight: 700;
 }
 
 .gain strong {
-    font-size: 26px;
+    font-size: 30px;
     font-weight: 900;
+    line-height: 1.1;
 }
 
 .gain span {
     flex-basis: 100%;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-soft);
 }
 
 .result-columns {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 18px;
-    margin-top: 16px;
-    font-size: 13px;
+    gap: 24px;
+    font-size: 14px;
+}
+
+.gain + .result-columns {
+    margin-top: 18px;
 }
 
 .result-columns > div {
@@ -594,9 +650,37 @@ body {
 }
 
 .next {
-    margin-top: 16px;
-    font-weight: 800;
+    margin-top: 18px;
+    font-weight: 700;
     font-size: 15px;
+}
+
+/* Wide screens: the block that names the game stands beside the rest, as the brand's blocks do. */
+@media (min-width: 760px) {
+    .card {
+        display: grid;
+        grid-template-columns: 5fr 7fr;
+        width: min(900px, calc(100% - 48px));
+    }
+
+    .card-head {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .card-head .eyebrow {
+        margin-bottom: auto;
+        padding-bottom: 32px;
+    }
+
+    .card-head,
+    .card-body {
+        padding: 32px;
+    }
+
+    .card h1 {
+        font-size: 64px;
+    }
 }
 
 /* Phones: the leaderboard waits for the result card, and the feed stays out of the round bar's way. */
@@ -611,31 +695,32 @@ body {
         font-size: 12px;
     }
 
+    /* A card takes the whole of a phone's screen, so what would sit half under it steps aside. */
     .feed li:nth-last-child(n + 4),
-    .has-card .feed {
+    .has-card :is(.feed, .round-bar, .scoreboard, .sound) {
         display: none;
     }
 
     .sound {
-        padding: 8px;
-        font-size: 11px;
+        padding: 7px 12px;
+        font-size: 12px;
     }
 
     .role {
         font-size: 14px;
     }
 
-    .card {
-        padding: 18px;
-        border-radius: 16px;
+    .card-head,
+    .card-body {
+        padding: 18px 20px;
     }
 
     .card h1 {
-        font-size: 38px;
+        font-size: 44px;
     }
 
     .card h2 {
-        font-size: 20px;
+        font-size: 24px;
     }
 }
 
@@ -663,6 +748,7 @@ body {
         justify-content: center;
         align-items: baseline;
         gap: 8px;
+        padding: 6px 16px;
     }
 
     .hatching strong {
@@ -671,29 +757,35 @@ body {
 
     .card {
         width: min(640px, calc(100% - 24px));
-        padding: 14px 18px;
+    }
+
+    .card-head,
+    .card-body {
+        padding: 12px 20px;
+    }
+
+    .card-head .eyebrow {
+        padding-bottom: 8px;
     }
 
     .card h1 {
         font-size: 30px;
     }
 
+    .tagline {
+        margin-top: 4px;
+        font-size: 15px;
+    }
+
     .rules,
-    .card form,
     .server-stats {
         margin-top: 10px;
     }
 
-    .dash {
+    .dash,
+    .boost {
         width: 80px;
         height: 80px;
-        bottom: calc(var(--bottom) + 22px);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .card,
-    .feed li {
-        animation: none;
+        bottom: calc(var(--bottom) + 32px);
     }
 }

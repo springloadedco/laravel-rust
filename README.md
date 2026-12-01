@@ -17,7 +17,7 @@ npm install && npm run build   # or `npm run dev` for hot reload
 cargo run -- serve
 ```
 
-The pages wear Springloaded's brand, `@springloadedco/brand`: its palette, Satoshi, and light and dark that follow the system unless the toggle at the foot of the gallery picks one. The package comes from Springloaded's private registry, and this repository is public, so its key isn't committed: `npm install` needs `BRAND_NPM_KEY` set, in your shell and in the Laravel Cloud build.
+The pages wear Springloaded's brand, `@springloadedco/brand`: its palette, Satoshi, and light and dark that follow the system unless the toggle at the foot of the gallery picks one. Blocks are flat and square in the brand's colours, and each exhibit keeps the colour of its block in the gallery. The games follow light and dark too: their canvases paint with colours that `resources/css/game.css` and `league.css` set from the brand's palette, read through `resources/js/exhibits/palette.ts`. The package comes from Springloaded's private registry, and this repository is public, so its key isn't committed: `npm install` needs `BRAND_NPM_KEY` set, in your shell and in the Laravel Cloud build.
 
 ## A server just for you
 

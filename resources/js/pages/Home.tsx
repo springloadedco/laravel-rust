@@ -16,7 +16,8 @@ type Reading = {
     canvas: { viewers: number; pixelsPlaced: number }
 }
 
-type Exhibit = { href: string; shows: string; title: string; text: string; now: string }
+/** `surface` is the brand colour of the exhibit's block, which its own page keeps. */
+type Exhibit = { href: string; surface: string; shows: string; title: string; text: string; now: string; go: string }
 
 function exhibits(reading: Reading): Exhibit[] {
     const { servers, sand, tag, league, canvas } = reading
@@ -24,6 +25,8 @@ function exhibits(reading: Reading): Exhibit[] {
     return [
         {
             href: '/server',
+            surface: 'surface-blossom',
+            go: 'Boot one',
             shows: 'Start-up',
             title: 'A server just for you',
             text: 'Every visit boots a whole new Laravel server. It answers one request and exits.',
@@ -34,6 +37,8 @@ function exhibits(reading: Reading): Exhibit[] {
         },
         {
             href: '/sand',
+            surface: 'surface-tech-gray',
+            go: 'Pour some',
             shows: 'Heavy computation',
             title: 'Sand',
             text: 'One world of falling sand that everyone pours into. The server steps it, and so does your browser, with the same Rust.',
@@ -41,6 +46,8 @@ function exhibits(reading: Reading): Exhibit[] {
         },
         {
             href: '/tag',
+            surface: 'surface-energy',
+            go: 'Play',
             shows: 'Shared live state',
             title: 'Crab Tag',
             text: 'Infection tag. One loop moves everyone 60 times a second.',
@@ -48,6 +55,8 @@ function exhibits(reading: Reading): Exhibit[] {
         },
         {
             href: '/league',
+            surface: 'surface-slate-gray',
+            go: 'Play',
             shows: 'The same code in your browser',
             title: 'Crate League',
             text: 'Car soccer, PHP against Rust. The rules run on the server and, as WebAssembly, on your device.',
@@ -58,6 +67,8 @@ function exhibits(reading: Reading): Exhibit[] {
         },
         {
             href: '/canvas',
+            surface: 'surface-black',
+            go: 'Paint',
             shows: 'Requests that wait',
             title: 'Pixel canvas',
             text: 'Paint together. Every viewer is one request that stays open, so strokes arrive as they happen.',
@@ -73,16 +84,17 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
 
     return (
         <ExhibitLayout title="Laravel for Rust, live · Springloaded" isGallery>
-            <header className="hero">
+            <header>
+                <span className="eyebrow">Five exhibits by Springloaded</span>
                 <h1>
                     Laravel for Rust, <span className="text-highlight">live</span>
                 </h1>
-                <p>
+                <p className="lede">
                     Springloaded built these to find out what Laravel can do in Rust that it can't do in PHP.
                 </p>
             </header>
 
-            <p className="pulse surface-mist">
+            <p className="pulse">
                 <strong>{count(reading.here)}</strong> {reading.here === 1 ? 'copy of this page is' : 'copies of this page are'} open.
                 Each is a request this server is still answering. Everything here runs in one process, which holds{' '}
                 <strong>{megabytes(reading.memory)} MB</strong> and has been up <strong>{uptime(reading.uptime)}</strong>.
@@ -91,11 +103,14 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
             <ul className="cards">
                 {exhibits(reading).map((exhibit) => (
                     <li key={exhibit.href}>
-                        <Link className="card surface-mist" href={exhibit.href}>
+                        <Link className={`card ${exhibit.surface}`} href={exhibit.href}>
                             <span className="eyebrow">{exhibit.shows}</span>
                             <h2>{exhibit.title}</h2>
                             <p>{exhibit.text}</p>
-                            <span className="now">{exhibit.now}</span>
+                            <span className="card-foot">
+                                <span className="now">{exhibit.now}</span>
+                                <span className="go">{exhibit.go} →</span>
+                            </span>
                         </Link>
                     </li>
                 ))}

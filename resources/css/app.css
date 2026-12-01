@@ -5,11 +5,14 @@
   --button-ink and --accent.
 
   The page is White, or graphite on dark. It follows the system unless <html> has `light` or
-  `dark`, which the appearance toggle sets (see app.html). Crab Tag and Crate League are always
-  dark, because their HUD floats over game art drawn for a dark page.
+  `dark`, which the appearance toggle sets (see app.html). The games follow it too: their canvases
+  paint with colours their stylesheets set from this palette (resources/js/exhibits/palette.ts).
+
+  The theme is static, so every palette variable exists whether or not a utility uses it. The page
+  stylesheets and the canvases read them by name.
 */
 @import 'tailwindcss';
-@import '@springloadedco/brand/tailwind.css';
+@import '@springloadedco/brand/tailwind.css' theme(static);
 
 @layer base {
     html,

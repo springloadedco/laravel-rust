@@ -38,7 +38,7 @@ function Born({ server }: { server: Server }) {
     const { life, isMissing } = useLife(server)
 
     return (
-        <>
+        <div className="server">
             <Certificate server={server} life={life} isLifeMissing={isMissing} />
 
             <p className="explain">
@@ -48,7 +48,7 @@ function Born({ server }: { server: Server }) {
 
             {life && <Replay server={server} life={life} />}
             <Feed mine={server.number} />
-        </>
+        </div>
     )
 }
 
