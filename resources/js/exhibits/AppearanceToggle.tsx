@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { track } from './fathom'
+
 const appearances = [
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
@@ -22,6 +24,7 @@ export function AppearanceToggle() {
 
     function choose(next: Appearance) {
         setAppearance(next)
+        track(`Choose ${next} appearance`)
         document.cookie = `appearance=${next};path=/;max-age=31536000;SameSite=Lax`
         document.documentElement.classList.toggle('light', next === 'light')
         document.documentElement.classList.toggle('dark', next === 'dark')

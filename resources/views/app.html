@@ -11,6 +11,8 @@
             const appearance = document.cookie.match(/(?:^|; )appearance=(light|dark)(?:;|$)/)?.[1]
             if (appearance) document.documentElement.classList.add(appearance)
         </script>
+        <!-- Fathom counts each Inertia visit too: data-spa="auto" hears the history.pushState it makes. -->
+        <script src="https://cdn.usefathom.com/script.js" data-site="KYXMQWRH" data-spa="auto" data-included-domains="rust.laravel.cloud" defer></script>
         {{ vite_react_refresh() }}
         {{ vite(["resources/js/app.tsx"]) }}
         {{ inertia_head }}

@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useState } from 'react'
 
 import { ExhibitLayout } from '../exhibits/ExhibitLayout'
+import { track } from '../exhibits/fathom'
 import { count, megabytes, milliseconds, uptime } from '../exhibits/format'
 import { useEventStream } from '../exhibits/useEventStream'
 
@@ -103,7 +104,7 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
             <ul className="cards">
                 {exhibits(reading).map((exhibit) => (
                     <li key={exhibit.href}>
-                        <Link className={`card ${exhibit.surface}`} href={exhibit.href}>
+                        <Link className={`card ${exhibit.surface}`} href={exhibit.href} onClick={() => track(`Open ${exhibit.title}`)}>
                             <span className="eyebrow">{exhibit.shows}</span>
                             <h2>{exhibit.title}</h2>
                             <p>{exhibit.text}</p>

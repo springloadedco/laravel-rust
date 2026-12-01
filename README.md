@@ -19,6 +19,8 @@ cargo run -- serve
 
 The pages wear Springloaded's brand, `@springloadedco/brand`: its palette, Satoshi, and light and dark that follow the system unless the toggle at the foot of the gallery picks one. Blocks are flat and square in the brand's colours, and each exhibit keeps the colour of its block in the gallery. The games follow light and dark too: their canvases paint with colours that `resources/css/game.css` and `league.css` set from the brand's palette, read through `resources/js/exhibits/palette.ts`. The package comes from Springloaded's private registry, and this repository is public, so its key isn't committed: `npm install` needs `BRAND_NPM_KEY` set, in your shell and in the Laravel Cloud build.
 
+Fathom counts visits on rust.laravel.cloud only, Inertia visits included, and the events in `track()` calls (`resources/js/exhibits/fathom.ts`): opening an exhibit from the gallery, booting another server, pouring sand, painting, joining and finishing a game, the appearance toggle, and links out to springloaded.co and the code.
+
 ## A server just for you
 
 The handler starts this same binary again with the framework's `process` module, on a spare loopback port, sends it the visitor's request with the framework's HTTP client, stops it, and returns its reply. The page the visitor reads was rendered by a server that no longer exists. That server reports when its `main` began, when its routes were registered, and when the request reached it. The server that started it reports the rest, and every life goes out on an event stream to everyone on the page.

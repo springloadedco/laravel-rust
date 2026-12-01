@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 
 import { ExhibitLayout } from '../exhibits/ExhibitLayout'
+import { track } from '../exhibits/fathom'
 
 // PICO-8's palette, with Laravel red (#ff2d20) in place of its red. Index 0 is the background.
 const PALETTE = [
@@ -32,6 +33,7 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
     const canvas = useRef<HTMLCanvasElement>(null)
     const nameInput = useRef<HTMLInputElement>(null)
     const painting = useRef(false)
+    const hasPainted = useRef(false)
     const last = useRef<{ x: number; y: number } | null>(null)
     const seat = useRef<string | null>(null)
     // The server's canvas as last heard, so a rejected stroke can be put back.
@@ -185,6 +187,8 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
                                 onPointerDown={(event) => {
                                     if (!joined) return nameInput.current?.focus()
                                     painting.current = true
+                                    if (!hasPainted.current) track('Paint on canvas')
+                                    hasPainted.current = true
                                     last.current = null
                                     event.currentTarget.setPointerCapture(event.pointerId)
                                     paint(event)

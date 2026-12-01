@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react'
 
+import { track } from '../../exhibits/fathom'
 import { count, milliseconds } from '../../exhibits/format'
 import { Life, Server } from '../types'
 
@@ -72,11 +73,17 @@ export function Certificate({ server, life, isLifeMissing }: Props) {
             {!life && <p className="note">{isLifeMissing ? 'The host has no record of how it ended.' : 'Asking the host how it ended…'}</p>}
 
             <div className="actions">
-                <button className="primary" onClick={() => router.reload()}>
+                <button
+                    className="primary"
+                    onClick={() => {
+                        track('Boot another server')
+                        router.reload()
+                    }}
+                >
                     Boot another
                 </button>
                 {life && (
-                    <a className="secondary" href={share(server, life)} target="_blank" rel="noreferrer">
+                    <a className="secondary" href={share(server, life)} onClick={() => track('Post a server')} target="_blank" rel="noreferrer">
                         Post yours
                     </a>
                 )}

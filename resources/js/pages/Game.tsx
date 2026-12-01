@@ -1,7 +1,8 @@
 import { Head } from '@inertiajs/react'
-import { CSSProperties, useRef, useState } from 'react'
+import { CSSProperties, useEffect, useRef, useState } from 'react'
 
 import css from '../../css/game.css?inline'
+import { track } from '../exhibits/fathom'
 import { JoinCard } from '../game/components/JoinCard'
 import { Leaderboard } from '../game/components/Leaderboard'
 import { ResultCard } from '../game/components/ResultCard'
@@ -26,7 +27,12 @@ export default function GamePage({ maxName, summary }: Props) {
     const result = hud && isPlaying && !hud.isRunning ? hud.result : null
     const hasCard = !isPlaying || !!result
 
+    useEffect(() => {
+        if (result) track('Finish Crab Tag round')
+    }, [result])
+
     const play = (chosen: string) => {
+        track('Join Crab Tag')
         store('name', chosen)
         setName(chosen)
         join(chosen)

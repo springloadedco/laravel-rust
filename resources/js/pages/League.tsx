@@ -1,8 +1,9 @@
 import { Head } from '@inertiajs/react'
-import { CSSProperties, useRef, useState } from 'react'
+import { CSSProperties, useEffect, useRef, useState } from 'react'
 
 import shared from '../../css/game.css?inline'
 import css from '../../css/league.css?inline'
+import { track } from '../exhibits/fathom'
 import { isSoundMuted, setSoundMuted } from '../game/sound'
 import { store, stored } from '../game/storage'
 import { JoinCard } from '../league/components/JoinCard'
@@ -33,7 +34,12 @@ export default function LeaguePage({ maxName, summary }: Props) {
     const hasCard = !isPlaying || !!result
     const myTeam = hud?.team ?? null
 
+    useEffect(() => {
+        if (result) track('Finish Crate League match')
+    }, [result])
+
     const play = (chosen: string, team: number | null) => {
+        track('Join Crate League')
         store('name', chosen)
         setName(chosen)
         join(chosen, team)

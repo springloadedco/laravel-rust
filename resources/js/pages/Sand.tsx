@@ -1,7 +1,8 @@
 import { Head, Link } from '@inertiajs/react'
-import { CSSProperties, useRef, useState } from 'react'
+import { CSSProperties, useEffect, useRef, useState } from 'react'
 
 import css from '../../css/sand.css?inline'
+import { track } from '../exhibits/fathom'
 import { count } from '../exhibits/format'
 import { Credit } from '../game/components/Credit'
 import { Logotype } from '../exhibits/Logotype'
@@ -39,6 +40,10 @@ export default function SandPage({ width, height }: Props) {
     const { hud, hasFailed, hasPoured } = useSand(world, ghost, { element: chosen.element, radius, color: chosen.color })
     const live = hud?.status === 'live' ? hud : null
 
+    useEffect(() => {
+        if (hasPoured) track('Pour sand')
+    }, [hasPoured])
+
     return (
         <div className="sand">
             <Head title="Sand · Laravel for Rust" />
@@ -47,7 +52,7 @@ export default function SandPage({ width, height }: Props) {
             <nav className="sand-nav">
                 <Link href="/">← All exhibits</Link>
                 <h1>Sand</h1>
-                <a href={SPRINGLOADED}>
+                <a href={SPRINGLOADED} onClick={() => track('Visit springloaded.co')}>
                     <Logotype className="logotype" />
                 </a>
             </nav>
