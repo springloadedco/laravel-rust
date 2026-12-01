@@ -86,6 +86,14 @@ fn hex(pixels: &[u8]) -> String {
     pixels.iter().map(|&c| char::from_digit(c.into(), 16).unwrap()).collect()
 }
 
+/// How many copies of the canvas are open, and how many pixels have been placed, for the gallery.
+pub fn glance() -> serde_json::Value {
+    json!({
+        "viewers": CANVAS.seats.lock().unwrap().len(),
+        "pixelsPlaced": CANVAS.pixels_placed.load(Ordering::Relaxed),
+    })
+}
+
 /// Resident memory of this process in bytes, from /proc on Linux.
 pub(crate) fn memory() -> u64 {
     std::fs::read_to_string("/proc/self/statm")

@@ -1,8 +1,14 @@
-# Crab Tag · Laravel for Rust
+# Laravel for Rust, live
 
-A multiplayer game of tag built on [Laravel for Rust](https://crates.io/crates/laravel-rust) 0.1.1 with Inertia + React, by [Springloaded](https://springloaded.co). A few players hatch as crabs, a crab that touches an artisan turns them into a crab, and the round ends when nobody is left to pinch or after 90 seconds. It works with a keyboard, a mouse, or a thumb.
+Five exhibits built on [Laravel for Rust](https://crates.io/crates/laravel-rust) 0.1.1 with Inertia + React, by [Springloaded](https://springloaded.co). Each shows something the framework does in Rust that it can't do in PHP. One process runs all of them.
 
-One process runs the whole game. A single task steps the arena 60 times a second, and each player gets a binary snapshot of what is near them 30 times a second over a WebSocket. Bots named after Laravel packages keep at least 12 players in the arena.
+- **A server just for you** (`/server`): every visit boots a whole new copy of the app, which answers that one request and exits.
+- **Sand** (`/sand`): one world of falling sand that everyone pours into. The server and the page step it with the same Rust.
+- **Crab Tag** (`/tag`): a few players hatch as crabs, a crab that touches an artisan turns them into a crab, and the round ends when nobody is left to pinch or after 90 seconds.
+- **Crate League** (`/league`): car soccer, three a side, PHP against Rust. Bots drive every seat nobody has taken, and a new match opens whenever the others are full.
+- **Pixel canvas** (`/canvas`): a canvas everyone paints on, over server-sent events.
+
+The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open.
 
 ```sh
 cp .env.example .env
@@ -11,33 +17,79 @@ npm install && npm run build   # or `npm run dev` for hot reload
 cargo run -- serve
 ```
 
-## Where things are
+## A server just for you
 
-- Routes: `src/main.rs`
-- The rules, with no I/O, and their tests: `src/game/sim.rs`
-- The bots: `src/game/bots.rs`
+The handler starts this same binary again with the framework's `process` module, on a spare loopback port, sends it the visitor's request with the framework's HTTP client, stops it, and returns its reply. The page the visitor reads was rendered by a server that no longer exists. That server reports when its `main` began, when its routes were registered, and when the request reached it. The server that started it reports the rest, and every life goes out on an event stream to everyone on the page.
+
+- All of it: `src/servers.rs`
+- The page: `resources/js/pages/Server.tsx`, `resources/js/server/components`
+
+Measured with a release build on a 2-core sandbox, over 30 visits one after another: a new server was listening 5.9 ms after it was asked for, its reply was back at 7.6 ms, and it was gone at 9.1 ms (medians). Each held 20 MB at most. At most 6 run at once, and a visit past that waits its turn: 24 visits at the same moment all got their server, the last within 150 ms.
+
+## Sand
+
+The rules live in their own crate, `sand`, which uses whole numbers only and takes its randomness from the tick number, so a step comes out the same on every machine. The server steps one world of 129,600 cells 60 times a second. A page gets the whole world once, on a request that stays open, and after that only strokes and the ticks they were painted on. It steps its own copy with the same crate, built as a 25 KB WebAssembly module, and once a second compares a hash of its world with the server's. A page that falls out of step loads the world again.
+
+- The rules and their tests: `sand/src/lib.rs`. What the page calls: `sand/src/wasm.rs`
+- The world, its event stream, and the strokes: `src/sand.rs`
+- The page: `resources/js/pages/Sand.tsx`. Its copy of the world: `resources/js/sand/world.ts`
+
+The world looks after itself: taps run while it's nearly empty, the floor drains while it's nearly full, nothing paints over the logo, and every three minutes gravity turns over and the walls people drew turn to sand.
+
+Two clients that implement the protocol apart from the page's code, one of them joining late, matched the server's hash 397 times out of 397 over 200 seconds, across a turn of gravity and 6,134 requests to paint. A step takes the server under 1 ms.
+
+The WebAssembly module is committed at `resources/js/sand/sim.wasm`, and `npm run build:sim` rebuilds it along with Crate League's.
+
+## Crate League
+
+The rules live in their own crate, `sim`, which does no I/O and never allocates. The server links it and steps every match with it. The page loads the same crate as a 37 KB WebAssembly module and runs the match itself, from each snapshot forward through the inputs the server hasn't seen yet. So your car answers on the next frame, the ball you hit moves at once, and the server still decides everything.
+
+- The rules and their tests: `sim/src/lib.rs`. What the page calls: `sim/src/wasm.rs`
+- The matches, the WebSocket, and the snapshot format: `src/league/mod.rs`. The bots: `src/league/bots.rs`
+- The page: `resources/js/pages/League.tsx`, `resources/js/league/components`
+- The page's copy of the match and its socket: `resources/js/league/league.ts`
+- Drawing and controls: `resources/js/league/renderer.ts`, `resources/js/league/controls.ts`
+
+The WebAssembly module is committed at `resources/js/league/sim.wasm`. After changing anything in `sim`, rebuild it, or the page and the server will disagree:
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm run build:sim
+```
+
+A snapshot is 228 bytes: the whole match. A player sends 5 bytes when what they are doing changes.
+
+With a delay added to the socket, each snapshot moved the car this far from where the page was already showing it:
+
+| Ping   | Median | 95th percentile |
+| ------ | ------ | --------------- |
+| 13 ms  | 0 px   | 1 px            |
+| 79 ms  | 0 px   | 2 px            |
+| 225 ms | 1 px   | 9 px            |
+
+## Crab Tag
+
+- The rules, with no I/O, and their tests: `src/game/sim.rs`. The bots: `src/game/bots.rs`
 - The game loop, the WebSocket, and the snapshot format: `src/game/mod.rs`
 - The page and its HUD: `resources/js/pages/Game.tsx`, `resources/js/game/components`
 - The client's socket, prediction, and interpolation: `resources/js/game/game.ts`
 - Drawing and controls: `resources/js/game/renderer.ts`, `resources/js/game/controls.ts`
 
-An earlier demo, a shared pixel canvas over server-sent events, is still at `/canvas` (`src/canvas.rs`, `resources/js/pages/Canvas.tsx`).
+The page moves your own player right away and corrects toward the server's position a little with each snapshot, and it draws everyone else 85 ms in the past, between two snapshots. A snapshot is 18 bytes plus 7 bytes for each player in view.
 
-## How it stays smooth
+## Pixel canvas
 
-The server decides everything: where players are, who got pinched, and the score. The page moves your own player right away and corrects toward the server's position a little with each snapshot, and it draws everyone else 85 ms in the past, between two snapshots.
-
-A snapshot is 18 bytes plus 7 bytes for each player in view. A player sends only where they are steering and when they dash.
+Every viewer holds one request open, and each pixel goes out on all of them as it's placed: `src/canvas.rs`, `resources/js/pages/Canvas.tsx`.
 
 ## How much one process handles
 
-Measured with a release build on a 2-core sandbox, with the load generator on the same machine. Up to 600 people play at once, and anyone past that watches until a place opens.
+Measured with a release build on a 2-core sandbox, with the load generator on the same machine. Each game seats up to 600 people at once, and anyone past that watches.
 
-| Players | Time to step the game | CPU    | Memory |
-| ------- | --------------------- | ------ | ------ |
-| 100     | 0.1 ms                | 5% of one core  | 37 MB  |
-| 300     | 0.4 ms                | 13% of one core | not measured |
-| 600     | 1.0 ms                | 28% of one core | 125 MB |
+| Game         | Players             | Time to step | CPU             | Memory |
+| ------------ | ------------------- | ------------ | --------------- | ------ |
+| Crate League | 600, in 100 matches | 0.6 ms       | 19% of one core | 115 MB |
+| Crab Tag     | 600, in one arena   | 1.0 ms       | 28% of one core | 125 MB |
+| Crab Tag     | 100                 | 0.1 ms       | 5% of one core  | 37 MB  |
 
 A step has 16.7 ms before the next one is due.
 
@@ -46,6 +98,6 @@ A step has 16.7 ms before the next one is due.
 - Build command: `npm ci && npm run build && cargo build --release`
 - Start command: `hello serve`
 - Environment: `APP_KEY` (from `hello key:generate`), `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL` set to the site's address
-- Scaling: one replica, because the game lives in the process's memory. A deploy starts a new game.
+- Scaling: one replica, because the exhibits live in the process's memory. A deploy starts them over.
 
 Requires Rust 1.99+.

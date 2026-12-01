@@ -1,0 +1,9 @@
+[package]
+name = "league-sim"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The server links the rlib. The page loads the cdylib, built for wasm32-unknown-unknown.
+[lib]
+crate-type = ["rlib", "cdylib"]

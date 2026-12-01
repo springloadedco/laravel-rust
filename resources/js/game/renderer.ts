@@ -1,4 +1,5 @@
-import { Controls, STICK_RADIUS } from './controls'
+import { STICK_RADIUS } from '../input/stick'
+import { Controls } from './controls'
 import { Drawn, Game } from './game'
 import { CRAB, DASHING, FROZEN, SHIELDED } from './protocol'
 
@@ -320,18 +321,18 @@ export class Renderer {
     }
 
     private drawStick() {
-        const stick = this.controls.stick
-        if (!stick) return
+        const { origin, x, y } = this.controls.stick
+        if (!origin) return
 
         const c = this.context
         c.fillStyle = 'rgba(255, 255, 255, 0.07)'
         c.strokeStyle = 'rgba(255, 255, 255, 0.28)'
         c.lineWidth = 2
-        circle(c, stick.originX, stick.originY, STICK_RADIUS + 16)
+        circle(c, origin.x, origin.y, STICK_RADIUS + 14)
         c.fill()
         c.stroke()
         c.fillStyle = 'rgba(255, 255, 255, 0.5)'
-        circle(c, stick.originX + stick.x * STICK_RADIUS, stick.originY + stick.y * STICK_RADIUS, 26)
+        circle(c, origin.x + x * STICK_RADIUS, origin.y + y * STICK_RADIUS, 26)
         c.fill()
     }
 }

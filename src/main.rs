@@ -6,6 +6,10 @@ use laravel::prelude::*;
 
 mod canvas;
 mod game;
+mod home;
+mod league;
+mod sand;
+mod servers;
 
 struct HandleInertiaRequests;
 
@@ -16,19 +20,29 @@ impl inertia::Middleware for HandleInertiaRequests {
 }
 
 fn web(route: &mut Router) {
-    route.get("/", game::show);
+    route.get("/", home::show);
+    route.get("/here", home::here);
+    route.get("/tag", game::show);
+    route.get("/league", league::show);
     route.get("/canvas", canvas::show);
     route.get("/events", canvas::events);
+    route.get("/sand", sand::show);
+    route.get("/sand/events", sand::events);
+    route.get("/server", servers::show);
+    route.get("/server/life", servers::life);
+    route.get("/server/feed", servers::feed);
 }
 
 fn api(route: &mut Router) {
     route.post("/strokes", canvas::stroke);
     route.post("/votes", canvas::vote);
+    route.post("/sand/strokes", sand::paint);
 }
 
-/// The game's WebSocket runs outside the web group, which it doesn't need.
+/// The games' WebSockets run outside the web group, which they don't need.
 fn sockets(route: &mut Router) {
     route.get("/play", game::connect);
+    route.get("/league/play", league::connect);
 }
 
 fn middleware(middleware: &mut MiddlewareConfig) {
@@ -38,10 +52,17 @@ fn middleware(middleware: &mut MiddlewareConfig) {
 }
 
 fn main() -> ExitCode {
+    servers::begin();
+
     Application::configure()
         .with_routing(|routing, _| {
             routing.web(web).api(api).routes(sockets);
+            servers::routed();
         })
         .with_middleware(|config, _| middleware(config))
+        .booted(|_| async {
+            home::begin();
+            servers::warm();
+        })
         .run()
 }

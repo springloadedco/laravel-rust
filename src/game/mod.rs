@@ -438,6 +438,13 @@ impl Server {
     }
 }
 
+/// How many people are playing, for the gallery. Nothing is running until the first visit.
+pub fn glance() -> Value {
+    let summary = SUMMARY.lock().unwrap();
+
+    json!({ "people": summary.get("people"), "bots": summary.get("bots") })
+}
+
 pub async fn show() -> Page {
     // Start the game, if this is the first visit...
     LazyLock::force(&GAME);
@@ -497,7 +504,7 @@ impl Input {
 }
 
 /// The account a page's key names. A page without a usable key gets an account of its own.
-fn account(key: Option<String>) -> String {
+pub(crate) fn account(key: Option<String>) -> String {
     let usable = |key: &String| {
         (16..=64).contains(&key.len()) && key.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     };

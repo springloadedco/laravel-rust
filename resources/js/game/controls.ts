@@ -1,9 +1,6 @@
+import { TouchStick } from '../input/stick'
 import { Game } from './game'
 
-/** How far, in pixels, a thumb travels from where it landed for full speed. */
-export const STICK_RADIUS = 52
-/** The share of that travel that counts as standing still. */
-const DEAD_ZONE = 0.14
 /** How far, in pixels, the mouse is from the player for full speed. */
 const MOUSE_REACH = 90
 
@@ -14,21 +11,17 @@ const KEYS: Record<string, [x: number, y: number]> = {
     KeyD: [1, 0], ArrowRight: [1, 0],
 }
 
-/** A touch joystick: where the thumb landed, and where it is from there, as a vector no longer than 1. */
-export type Stick = { originX: number; originY: number; x: number; y: number }
-
 /**
  * Steers the viewer's player. A thumb anywhere on the element is a joystick, and a second finger
  * dashes. A held mouse button steers toward the pointer, and the right button dashes. The arrow
  * keys and WASD steer, and Space dashes.
  */
 export class Controls {
-    stick: Stick | null = null
+    stick: TouchStick
     /** Where the viewer's player is on the element, which the mouse steers from. The renderer sets it. */
     anchor = { x: 0, y: 0 }
 
     private held = new Set<string>()
-    private stickPointer: number | null = null
     private mouse: { x: number; y: number } | null = null
     private listeners = new AbortController()
 
@@ -37,6 +30,8 @@ export class Controls {
         private game: Game,
     ) {
         const options = { signal: this.listeners.signal }
+        this.stick = new TouchStick(element, this.listeners.signal)
+        this.stick.onExtraFinger = () => game.startDash()
         window.addEventListener('keydown', this.keyDown, options)
         window.addEventListener('keyup', this.keyUp, options)
         window.addEventListener('blur', this.release, options)
@@ -53,7 +48,8 @@ export class Controls {
 
     /** Sends the game the way to go. Call it every frame, because the mouse steers from a player that moves. */
     update() {
-        if (this.stick) return this.game.setSteer(this.stick.x, this.stick.y)
+        const thumb = this.stick.value(performance.now())
+        if (thumb) return this.game.setSteer(thumb.x, thumb.y)
 
         if (this.mouse) {
             const [dx, dy] = [this.mouse.x - this.anchor.x, this.mouse.y - this.anchor.y]
@@ -86,8 +82,7 @@ export class Controls {
 
     private release = () => {
         this.held.clear()
-        this.stick = null
-        this.stickPointer = null
+        this.stick.release()
         this.mouse = null
     }
 
@@ -97,54 +92,20 @@ export class Controls {
     }
 
     private pointerDown = (event: PointerEvent) => {
+        if (event.pointerType !== 'mouse') return
         event.preventDefault()
-        const { x, y } = this.position(event)
 
-        if (event.pointerType === 'mouse') {
-            if (event.button === 2) return this.game.startDash()
-            if (event.button !== 0) return
-            this.mouse = { x, y }
-            this.element.setPointerCapture(event.pointerId)
-            return
-        }
-
-        // The browser keeps sending a finger's moves to the element it landed on, so there is nothing to capture...
-        if (this.stickPointer !== null) return this.game.startDash()
-        this.stickPointer = event.pointerId
-        this.stick = { originX: x, originY: y, x: 0, y: 0 }
+        if (event.button === 2) return this.game.startDash()
+        if (event.button !== 0) return
+        this.mouse = this.position(event)
+        this.element.setPointerCapture(event.pointerId)
     }
 
     private pointerMove = (event: PointerEvent) => {
-        const { x, y } = this.position(event)
-
-        if (event.pointerType === 'mouse') {
-            if (this.mouse) this.mouse = { x, y }
-            return
-        }
-        if (event.pointerId !== this.stickPointer || !this.stick) return
-
-        let [dx, dy] = [x - this.stick.originX, y - this.stick.originY]
-        const distance = Math.hypot(dx, dy)
-        // A thumb that travels past the edge drags the joystick along with it...
-        if (distance > STICK_RADIUS) {
-            this.stick.originX += (dx / distance) * (distance - STICK_RADIUS)
-            this.stick.originY += (dy / distance) * (distance - STICK_RADIUS)
-            ;[dx, dy] = [(dx / distance) * STICK_RADIUS, (dy / distance) * STICK_RADIUS]
-        }
-
-        const travel = Math.min(distance, STICK_RADIUS) / STICK_RADIUS
-        const pace = travel < DEAD_ZONE ? 0 : (travel - DEAD_ZONE) / (1 - DEAD_ZONE)
-        this.stick.x = distance > 0 ? (dx / Math.min(distance, STICK_RADIUS)) * pace : 0
-        this.stick.y = distance > 0 ? (dy / Math.min(distance, STICK_RADIUS)) * pace : 0
+        if (event.pointerType === 'mouse' && this.mouse) this.mouse = this.position(event)
     }
 
     private pointerUp = (event: PointerEvent) => {
-        if (event.pointerType === 'mouse') {
-            if (event.button === 0) this.mouse = null
-            return
-        }
-        if (event.pointerId !== this.stickPointer) return
-        this.stick = null
-        this.stickPointer = null
+        if (event.pointerType === 'mouse' && event.button === 0) this.mouse = null
     }
 }

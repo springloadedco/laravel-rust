@@ -57,7 +57,9 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
             </p>
 
             <ServerStats stats={stats} />
-            <Credit />
+            <Credit>
+                <a href="/">More exhibits</a>
+            </Credit>
         </section>
     )
 }

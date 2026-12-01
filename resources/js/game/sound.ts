@@ -4,8 +4,9 @@ import { store, stored } from './storage'
 
 type Sound = 'pinch' | 'pinched' | 'dash' | 'round' | 'end'
 
-/** Each sound's notes, as [frequency at the start, frequency at the end, seconds, wave]. */
-const NOTES: Record<Sound, [from: number, to: number, seconds: number, wave: OscillatorType][]> = {
+export type Note = [from: number, to: number, seconds: number, wave: OscillatorType]
+
+const NOTES: Record<Sound, Note[]> = {
     pinch: [[520, 940, 0.09, 'square']],
     pinched: [[330, 80, 0.4, 'sawtooth']],
     dash: [[760, 240, 0.13, 'triangle']],
@@ -32,16 +33,21 @@ export function setSoundMuted(muted: boolean) {
 }
 
 export function playSound(sound: Sound) {
+    playNotes(NOTES[sound])
+}
+
+/** Plays notes one after another, each as [frequency at the start, frequency at the end, seconds, wave]. */
+export function playNotes(notes: Note[], volume = 0.06) {
     if (!audio || isMuted || audio.state !== 'running') return
 
     let at = audio.currentTime
-    for (const [from, to, seconds, wave] of NOTES[sound]) {
+    for (const [from, to, seconds, wave] of notes) {
         const oscillator = audio.createOscillator()
         const gain = audio.createGain()
         oscillator.type = wave
         oscillator.frequency.setValueAtTime(from, at)
         oscillator.frequency.exponentialRampToValueAtTime(to, at + seconds)
-        gain.gain.setValueAtTime(0.06, at)
+        gain.gain.setValueAtTime(volume, at)
         gain.gain.exponentialRampToValueAtTime(0.001, at + seconds)
         oscillator.connect(gain).connect(audio.destination)
         oscillator.start(at)

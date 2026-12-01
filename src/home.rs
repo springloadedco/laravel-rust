@@ -1,0 +1,104 @@
+//! The gallery, at /. One card per exhibit, each with a number that is true right now.
+//!
+//! Every open copy of the page holds one request to /here that never finishes, with the
+//! framework's event streams. One task reads the exhibits once a second, and every stream sends
+//! what it read.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock};
+use std::time::{Duration, Instant};
+
+use laravel::head::{self, Head, OgImage, TwitterCard};
+use laravel::http::sse::{Event, EventStream};
+use laravel::inertia::{self, Page, props};
+use serde_json::{Value, json};
+use tokio::sync::watch;
+
+use crate::{canvas, game, league, sand, servers};
+
+static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
+/// How many copies of the gallery are open.
+static HERE: AtomicU64 = AtomicU64::new(0);
+
+/// The latest reading, as the text every stream sends.
+static READINGS: LazyLock<watch::Receiver<Arc<str>>> = LazyLock::new(|| {
+    let (latest, readings) = watch::channel(reading().to_string().into());
+
+    tokio::spawn(async move {
+        let second = Duration::from_secs(1);
+        let mut every_second = tokio::time::interval_at(tokio::time::Instant::now() + second, second);
+
+        loop {
+            every_second.tick().await;
+            if latest.send(reading().to_string().into()).is_err() {
+                return;
+            }
+        }
+    });
+
+    readings
+});
+
+fn reading() -> Value {
+    json!({
+        "here": HERE.load(Ordering::Relaxed),
+        "memory": canvas::memory(),
+        "uptime": STARTED.elapsed().as_secs(),
+        "servers": servers::glance(),
+        "sand": sand::glance(),
+        "tag": game::glance(),
+        "league": league::glance(),
+        "canvas": canvas::glance(),
+    })
+}
+
+/// Call when the application has booted, so the uptime counts from then.
+pub fn begin() {
+    LazyLock::force(&STARTED);
+}
+
+pub async fn show() -> Page {
+    head::merge(
+        Head::new()
+            .exact_title("Laravel for Rust, live · Springloaded")
+            .description("Things PHP can't do, built on Laravel for Rust and running in one small process.")
+            .canonical()
+            .og_image(OgImage::new("/gallery.png").size(1200, 630).alt("A gallery of live Laravel for Rust exhibits"))
+            .twitter_card(TwitterCard::SummaryLargeImage),
+    );
+
+    inertia::render("Home", props! { "reading" => reading() })
+}
+
+/// One fewer copy of the gallery is open when its stream ends.
+struct Visit;
+
+impl Visit {
+    fn begin() -> Self {
+        HERE.fetch_add(1, Ordering::Relaxed);
+        Self
+    }
+}
+
+impl Drop for Visit {
+    fn drop(&mut self) {
+        HERE.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+pub async fn here() -> EventStream {
+    EventStream::channel(async move |sse| {
+        let _visit = Visit::begin();
+        let mut readings = READINGS.clone();
+
+        loop {
+            let reading = readings.borrow_and_update().to_string();
+            sse.send(Event::new("reading", reading)).await?;
+
+            if readings.changed().await.is_err() {
+                return Ok(());
+            }
+        }
+    })
+    .without_end_event()
+}

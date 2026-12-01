@@ -142,11 +142,13 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
     return (
         <main className="page">
             <Head title="Laravel for Rust" />
-            <p className="eyebrow">Laravel for Rust</p>
+            <p className="eyebrow">
+                <a href="/">← All exhibits</a> · Laravel for Rust
+            </p>
             <p className="about">
                 Everyone on this page shares one canvas. Every pixel goes out instantly to every open browser,
                 all from a single small Rust process on Laravel Cloud. The numbers below are live.{' '}
-                <a href={REPOSITORY}>See the code</a>.
+                Built by <a href="https://springloaded.co">Springloaded</a>. <a href={REPOSITORY}>See the code</a>.
             </p>
 
             <div className="layout">

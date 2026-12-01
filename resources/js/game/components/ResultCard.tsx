@@ -18,7 +18,7 @@ export function ResultCard({ result, gain, stats, ping, myName, secondsLeft }: P
     const others = result.survivorCount - result.survivors.length
     const share = new URLSearchParams({
         text: `I'm on ${gain?.points.toLocaleString() ?? 0} points in Crab Tag, a multiplayer game that runs in one Laravel for Rust process.`,
-        url: location.origin,
+        url: `${location.origin}/tag`,
     })
 
     return (
