@@ -27,10 +27,13 @@ const PAINT = [
 
 type Paint = Record<(typeof PAINT)[number], string>
 
-/** The crabs' and the artisans' own colours, the same on light and dark. */
+/**
+ * The crabs' and the artisans' own colours, the same on light and dark. The artisans are elephants,
+ * PHP's animal, in the brand's Tech Gray with Blossom ears, and the crabs are Rust's.
+ */
 const SPRITE = {
-    artisan: '#ffffff',
-    artisanShade: '#e0e3e5',
+    elephant: '#b1bac0',
+    ear: '#fbd9c9',
     beanie: '#ff2d20',
     crab: '#f4581c',
     crabDark: '#b23a0b',
@@ -359,37 +362,59 @@ export class Renderer {
 
 type Facing = { x: number; y: number }
 
+/** An artisan: an elephant's face in a Laravel-red beanie, whose eyes and trunk follow the way it's going. */
 function drawArtisan(c: CanvasRenderingContext2D, r: number, now: number, id: number, isMoving: boolean, facing: Facing) {
-    // A little bounce in the step...
-    const bob = isMoving ? Math.abs(Math.sin(now / 90 + id)) * r * 0.08 : 0
-    c.translate(0, -bob)
+    // A little bounce in the step, and the ears flap with it...
+    const step = isMoving ? Math.sin(now / 90 + id) : 0
+    c.translate(0, -Math.abs(step) * r * 0.08)
 
-    c.fillStyle = SPRITE.artisan
-    circle(c, 0, 0, r)
-    c.fill()
-    c.fillStyle = SPRITE.artisanShade
-    c.beginPath()
-    c.arc(0, 0, r, Math.PI * 0.15, Math.PI * 0.85)
-    c.closePath()
-    c.fill()
-
-    // A Laravel-red beanie...
-    c.fillStyle = SPRITE.beanie
-    c.beginPath()
-    c.arc(0, 0, r, Math.PI * 1.1, Math.PI * 1.9)
-    c.closePath()
-    c.fill()
-    circle(c, 0, -r * 1.02, r * 0.2)
-    c.fill()
-
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
     c.strokeStyle = SPRITE.ink
     c.lineWidth = r * 0.09
-    circle(c, 0, 0, r)
+
+    for (const side of [-1, 1]) {
+        const flap = 1 + step * side * 0.07
+        c.fillStyle = SPRITE.elephant
+        ellipse(c, side * r * 0.9, -r * 0.08, r * 0.56 * flap, r * 0.74)
+        c.fill()
+        c.stroke()
+        c.fillStyle = SPRITE.ear
+        ellipse(c, side * r * 0.98, -r * 0.06, r * 0.3 * flap, r * 0.46)
+        c.fill()
+    }
+
+    c.fillStyle = SPRITE.elephant
+    circle(c, 0, 0, r * 0.9)
+    c.fill()
+    c.stroke()
+
+    // The trunk hangs from between the eyes: its outline first, then its fill, which joins the face.
+    const tip = { x: facing.x * r * 0.42 + step * r * 0.06, y: r * 1.02 }
+    for (const [color, width, from] of [[SPRITE.ink, 0.44, 0.5], [SPRITE.elephant, 0.27, 0.24]] as const) {
+        c.strokeStyle = color
+        c.lineWidth = r * width
+        c.beginPath()
+        c.moveTo(0, r * from)
+        c.quadraticCurveTo(0, r * 0.86, tip.x, tip.y)
+        c.stroke()
+    }
+
+    c.fillStyle = SPRITE.beanie
+    c.strokeStyle = SPRITE.ink
+    c.lineWidth = r * 0.09
+    c.beginPath()
+    c.arc(0, 0, r * 0.9, Math.PI * 1.17, Math.PI * 1.83)
+    c.closePath()
+    c.fill()
+    c.stroke()
+    circle(c, 0, -r * 0.94, r * 0.17)
+    c.fill()
     c.stroke()
 
     c.fillStyle = SPRITE.ink
     for (const side of [-1, 1]) {
-        ellipse(c, side * r * 0.32 + facing.x * r * 0.2, r * 0.08 + facing.y * r * 0.14, r * 0.11, r * 0.17)
+        ellipse(c, side * r * 0.36 + facing.x * r * 0.14, -r * 0.06 + facing.y * r * 0.1, r * 0.1, r * 0.15)
         c.fill()
     }
 }
