@@ -168,7 +168,7 @@ pub async fn show() -> Page {
             .description("One canvas everyone paints on at once. Every viewer holds one open request, so strokes arrive the moment they're painted.")
             .canonical()
             .meta("og:url", laravel::url::to("/canvas"))
-            .og_image(OgImage::new("/pixel-canvas.png").mime(ImageType::Png).size(1200, 630).alt("A pixel crab, elephant, sun and hearts painted around the Laravel logo")),
+            .og_image(OgImage::new("/pixel-canvas.png?v=2").mime(ImageType::Png).size(1200, 630).alt("A pixel crab, elephant, sun and hearts painted around the Laravel logo")),
     );
     CANVAS.requests.fetch_add(1, Ordering::Relaxed);
     let pixels = hex(&CANVAS.pixels.lock().unwrap());

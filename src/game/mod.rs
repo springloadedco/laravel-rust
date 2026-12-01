@@ -457,7 +457,7 @@ pub async fn show() -> Page {
             .description("Multiplayer tag in your browser, no sign-up. Crabs chase elephants, and one Laravel for Rust process moves everyone 60 times a second.")
             .canonical()
             .meta("og:url", laravel::url::to("/tag"))
-            .og_image(OgImage::new("/crab-tag.png").mime(ImageType::Png).size(1200, 630).alt("Crabs chasing elephants around the Crab Tag arena")),
+            .og_image(OgImage::new("/crab-tag.png?v=2").mime(ImageType::Png).size(1200, 630).alt("Crabs chasing elephants around the Crab Tag arena")),
     );
 
     inertia::render("Game", props! { "maxName" => MAX_NAME, "summary" => summary })

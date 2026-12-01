@@ -119,7 +119,7 @@ pub async fn show() -> Page {
             .description("Pour sand, water and lava into one shared world. The server and your browser step it with the same Rust, 60 times a second.")
             .canonical()
             .meta("og:url", laravel::url::to("/sand"))
-            .og_image(OgImage::new("/sand.png").mime(ImageType::Png).size(1200, 630).alt("Streams of sand, water and lava spilling around the Laravel logo")),
+            .og_image(OgImage::new("/sand.png?v=2").mime(ImageType::Png).size(1200, 630).alt("Streams of sand, water and lava spilling around the Laravel logo")),
     );
 
     inertia::render("Sand", props! { "width" => WIDTH, "height" => HEIGHT })

@@ -535,7 +535,7 @@ pub async fn show() -> Page {
             .description("Three-a-side car soccer in your browser. Pick PHP or Rust. The rules run on the server and, as WebAssembly, on your device.")
             .canonical()
             .meta("og:url", laravel::url::to("/league"))
-            .og_image(OgImage::new("/crate-league.png").mime(ImageType::Png).size(1200, 630).alt("Kickoff in Crate League, with PHP's half of the pitch in gray and Rust's in blossom")),
+            .og_image(OgImage::new("/crate-league.png?v=2").mime(ImageType::Png).size(1200, 630).alt("Kickoff in Crate League, with PHP's half of the pitch in gray and Rust's in blossom")),
     );
 
     inertia::render("League", props! { "maxName" => MAX_NAME, "summary" => summary })
