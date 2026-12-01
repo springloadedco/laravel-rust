@@ -250,8 +250,8 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
                             <span style={{ width: `${Math.min(100, (stats.resetVotes / stats.resetVotesNeeded) * 100)}%` }} />
                         </div>
                         <p>
-                            {stats.resetVotes} of {stats.resetVotesNeeded} votes. Needs two thirds of the people here,
-                            and at least 3.
+                            {stats.resetVotes} of {stats.resetVotesNeeded} {stats.resetVotesNeeded === 1 ? 'vote' : 'votes'}.
+                            Needs two thirds of the people here.
                         </p>
                         <button onClick={vote} disabled={!joined}>
                             {voted ? 'Take back my vote' : 'Vote to reset'}

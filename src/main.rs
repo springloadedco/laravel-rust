@@ -24,9 +24,6 @@ const MAX_BRUSH: u8 = 8;
 /// The longest name on the roster, in characters.
 const MAX_NAME: usize = 20;
 
-/// The fewest yes votes that can reset the canvas, however few people are here.
-const MIN_RESET_VOTES: usize = 3;
-
 /// What every open event stream hears about.
 #[derive(Clone)]
 enum Update {
@@ -105,11 +102,11 @@ fn clean_name(name: &str) -> Option<String> {
 }
 
 /// How many named people are here, how many vote to reset, and how many yes votes a reset needs:
-/// two thirds of the named people here, and never fewer than MIN_RESET_VOTES.
+/// two thirds of the named people here, so someone alone can reset it.
 fn tally(seats: &HashMap<String, Seat>) -> (usize, usize, usize) {
     let named = seats.values().filter(|seat| seat.name.is_some()).count();
     let yes = seats.values().filter(|seat| seat.name.is_some() && seat.votes_to_reset).count();
-    let needed = (named * 2).div_ceil(3).max(MIN_RESET_VOTES);
+    let needed = (named * 2).div_ceil(3).max(1);
 
     (named, yes, needed)
 }
