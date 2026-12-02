@@ -17,6 +17,7 @@ type Reading = {
     league: { people: number | null; matches: number | null }
     canvas: { viewers: number; pixelsPlaced: number }
     chess: { moves: number; positions: number }
+    cratecraft: { here: number; edits: number }
     /** The Laravel Cloud deployment that put this process live: how long it took, and cargo's share. */
     deploy: { number: string; commit: string; seconds: number; compile: number | null } | null
     /** The App cluster's compute, from Laravel Cloud's API. Memory is in MiB. */
@@ -122,7 +123,7 @@ function WhereItRuns({ reading }: { reading: Reading }) {
 type Exhibit = { href: string; surface: string; shows: string; title: string; text: string; now: string; go: string }
 
 function exhibits(reading: Reading): Exhibit[] {
-    const { servers, sand, tag, league, canvas, chess } = reading
+    const { servers, sand, tag, league, canvas, chess, cratecraft } = reading
 
     return [
         {
@@ -188,6 +189,15 @@ function exhibits(reading: Reading): Exhibit[] {
                     ? 'Nobody has played it yet'
                     : `${count(chess.moves)} ${chess.moves === 1 ? 'move' : 'moves'} played · ${count(chess.positions)} positions searched`,
         },
+        {
+            href: '/cratecraft',
+            surface: 'surface-blossom',
+            go: 'Build',
+            shows: 'A million cells, twice',
+            title: 'Cratecraft',
+            text: 'Build in one world of blocks, and pour sand and water through it. The server and your browser step all million cells with the same Rust.',
+            now: `${count(cratecraft.here)} here · ${count(cratecraft.edits)} edits made`,
+        },
     ]
 }
 
@@ -199,7 +209,7 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
     return (
         <ExhibitLayout title="Laravel Rust · Springloaded" isGallery>
             <header>
-                <span className="eyebrow">Six exhibits by Springloaded</span>
+                <span className="eyebrow">Exhibits by Springloaded</span>
                 <h1>
                     Laravel <span className="text-highlight">Rust</span>
                 </h1>

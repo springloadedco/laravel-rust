@@ -1,7 +1,8 @@
 //! The site's running totals, kept in Laravel Cloud Object Storage so a deploy or a restart
 //! doesn't set them back to zero: the servers booted, sand poured, pixels placed and who placed
-//! them, requests answered, chess moves played, and both games' scores. The canvas, the sand world and anything
-//! live start afresh.
+//! them, requests answered, chess moves played, cells changed in Cratecraft, and both games'
+//! scores. Cratecraft's world and its log of edits are kept beside them, in files of their own.
+//! The canvas, the sand world and anything else live start afresh.
 //!
 //! A tick reads them from the `snapshots` disk when the process boots, then writes them every
 //! WRITE_EVERY and once more as the process stops. Cloud boots the new process before it stops the
@@ -15,11 +16,13 @@ use laravel::storage::{self, NotFound};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use crate::{canvas, chess, game, league, load, sand, servers};
+use crate::{canvas, chess, cratecraft, game, league, load, sand, servers};
 
 /// The Object Storage bucket's disk name in Laravel Cloud.
 const DISK: &str = "snapshots";
 const PATH: &str = "totals.json";
+const WORLD: &str = "cratecraft/world.bin";
+const LOG: &str = "cratecraft/log.json";
 pub const WRITE_EVERY: Duration = Duration::from_secs(30);
 /// How long a game waits for the totals before it starts without its scores.
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -51,6 +54,8 @@ pub async fn keep() -> laravel::Result<()> {
         canvas::restore(&read["canvas"]);
         chess::restore(&read["chess"]);
         load::restore(&read["load"]);
+        let (world, log) = (optional(disk.get(WORLD).await)?, optional(disk.get(LOG).await)?);
+        cratecraft::restore(&read["cratecraft"], world, log);
         READ.send_replace(Some(read));
         return Ok(());
     };
@@ -61,12 +66,31 @@ pub async fn keep() -> laravel::Result<()> {
         "canvas": canvas::kept(),
         "chess": chess::kept(),
         "load": load::kept(),
+        "cratecraft": cratecraft::kept(),
         // A game that hasn't started since the boot still has the scores it was read with.
         "tag": game::kept().unwrap_or_else(|| read["tag"].clone()),
         "league": league::kept().unwrap_or_else(|| read["league"].clone()),
     });
 
-    disk.put(PATH, serde_json::to_vec(&totals)?).await
+    disk.put(PATH, serde_json::to_vec(&totals)?).await?;
+
+    // The world and its log only when they changed, the log first, so a world is never newer than its log...
+    if let Some((changes, world, log)) = cratecraft::unsaved() {
+        disk.put(LOG, log).await?;
+        disk.put(WORLD, world).await?;
+        cratecraft::saved(changes);
+    }
+
+    Ok(())
+}
+
+/// A file's bytes, or none when the bucket doesn't have it.
+fn optional(read: laravel::Result<storage::Bytes>) -> laravel::Result<Option<Vec<u8>>> {
+    match read {
+        Ok(bytes) => Ok(Some(bytes.to_vec())),
+        Err(error) if error.is::<NotFound>() => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// A game's scores as they were read at boot, null when there were none, or `None` when they

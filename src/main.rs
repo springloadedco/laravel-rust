@@ -8,6 +8,7 @@ use laravel::prelude::*;
 mod canvas;
 mod chess;
 mod cloud;
+mod cratecraft;
 mod game;
 mod home;
 mod league;
@@ -33,6 +34,8 @@ fn web(route: &mut Router) {
     route.get("/events", canvas::events);
     route.get("/sand", sand::show);
     route.get("/sand/events", sand::events);
+    route.get("/cratecraft", cratecraft::show);
+    route.get("/cratecraft/events", cratecraft::events);
     route.get("/chess", chess::show);
     route.get("/chess/think", chess::think);
     route.get("/chess/match", chess::watch);
@@ -46,6 +49,9 @@ fn api(route: &mut Router) {
     route.post("/votes", canvas::vote);
     route.post("/sand/strokes", sand::paint);
     route.post("/sand/votes", sand::vote);
+    route.post("/cratecraft/edits", cratecraft::edit);
+    route.get("/cratecraft/log", cratecraft::log);
+    route.post("/cratecraft/rollback", cratecraft::rollback);
 }
 
 /// The games' WebSockets run outside the web group, which they don't need.
@@ -92,6 +98,7 @@ fn main() -> ExitCode {
         .booted(|_| async {
             home::begin();
             cloud::begin();
+            cratecraft::begin();
             load::begin();
             servers::warm();
         })

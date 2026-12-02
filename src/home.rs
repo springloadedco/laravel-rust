@@ -14,7 +14,7 @@ use laravel::inertia::{self, Page, props};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use crate::{canvas, chess, cloud, game, league, load, sand, servers};
+use crate::{canvas, chess, cloud, cratecraft, game, league, load, sand, servers};
 
 static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
 /// How many copies of the gallery are open.
@@ -50,6 +50,7 @@ fn reading() -> Value {
         "league": league::glance(),
         "canvas": canvas::glance(),
         "chess": chess::glance(),
+        "cratecraft": cratecraft::glance(),
         "deploy": cloud::deployment(),
         "compute": cloud::compute(),
         "load": load::glance(),
@@ -66,10 +67,10 @@ pub async fn show() -> Page {
         Head::new()
             .exact_title("Laravel Rust · Springloaded")
             .og_title("Laravel Rust")
-            .description("Six live exhibits of what Laravel Rust makes cheap and built in: a server for every visit, a shared sand world, two multiplayer games, a pixel canvas and a chess engine. One small process runs them all.")
+            .description("Live exhibits of what Laravel Rust makes cheap and built in: a server for every visit, a shared sand world, two multiplayer games, a pixel canvas, a chess engine and a block world everyone builds in. One small process runs them all.")
             .canonical()
             .meta("og:url", laravel::url::to("/"))
-            .og_image(OgImage::new("/gallery.png?v=6").mime(ImageType::Png).size(2400, 1260).alt("Laravel Rust: five exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
+            .og_image(OgImage::new("/gallery.png?v=6").mime(ImageType::Png).size(2400, 1260).alt("Laravel Rust: exhibits by Springloaded, with Crab Tag, Crate League, Sand and the pixel canvas")),
     );
 
     inertia::render("Home", props! { "reading" => reading() })

@@ -1,6 +1,6 @@
 # Laravel Rust
 
-Six exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.1 with Inertia + React, by [Springloaded](https://springloaded.co). Each shows something Laravel Rust makes cheap, built in or the default. One process runs all of them.
+Exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.1 with Inertia + React, by [Springloaded](https://springloaded.co). Each shows something Laravel Rust makes cheap, built in or the default. One process runs all of them.
 
 - **A server just for you** (`/server`): every visit boots a whole new copy of the app, which answers that one request and exits.
 - **Sand** (`/sand`): one world of falling sand that everyone pours into. The server and the page step it with the same Rust.
@@ -8,6 +8,7 @@ Six exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.
 - **Crate League** (`/league`): car soccer, three a side, PHP against Rust. Bots drive every seat nobody has taken, and a new match opens whenever the others are full.
 - **Pixel canvas** (`/canvas`): a canvas everyone paints on, over server-sent events.
 - **Chess** (`/chess`): play the server, and watch it search beside the same engine in PHP.
+- **Cratecraft** (`/cratecraft`): one world of blocks everyone builds in, with sand and water that fall and flow through it. The server and the page step all million cells with the same Rust.
 
 The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open. The running totals, such as servers booted, strokes poured, requests answered, everyone's pixels on the canvas and both games' scores, outlast deploys: `src/snapshot.rs` reads them at boot from the Laravel Cloud Object Storage bucket attached as the `snapshots` disk, and writes them every 30 seconds and as the process stops. Without that disk they start from zero. Links between the pages are Inertia visits, so moving between exhibits doesn't reload the document.
 
@@ -44,7 +45,7 @@ Brushes are small, at most 7 cells across, and each address may cover about 1,50
 
 Two clients that implement the protocol apart from the page's code, one of them joining late, matched the server's hash 196 times out of 196 over 100 seconds, across a turn of gravity and 3,134 requests to paint.
 
-The WebAssembly module is committed at `resources/js/sand/sim.wasm`, and `npm run build:sim` rebuilds it along with Crate League's.
+The WebAssembly module is committed at `resources/js/sand/sim.wasm`, and `npm run build:sim` rebuilds it along with Crate League's and Cratecraft's.
 
 ## Crate League
 
@@ -72,6 +73,18 @@ With a delay added to the socket, each snapshot moved the car this far from wher
 | 13 ms  | 0 px   | 1 px            |
 | 79 ms  | 0 px   | 2 px            |
 | 225 ms | 1 px   | 9 px            |
+
+## Cratecraft
+
+The rules live in their own crate, `craft`, which uses whole numbers only and takes its randomness from a cell's place and the tick. The world is 128 by 64 by 128 cells, 1,048,576 in all. The server steps it 30 times a second; a page gets the whole world once (about 10 KB, run-length encoded) and after that only the edits that landed on each beat, six bytes each. It steps its own copy with the same crate, built as a 25 KB WebAssembly module, compares a hash of every cell with the server's once a second, and draws the world by marching a ray through a 3D texture of the cells in a WebGL 2 shader.
+
+A step only visits the 16-cell chunks where something changed in the last tick, and the chunks a change could reach. That is safe because a cell only moves when it has somewhere to go, and `skipping_quiet_chunks_changes_nothing` checks a world that skips against one that visits every chunk, tick by tick. Measured on one core of a 4-core sandbox with 20 people pouring and building: 0.95 ms a step on average, 1.85 ms at worst, so about 3% of a core at 30 Hz. A settled world costs 0.12 ms a step.
+
+- The rules and their tests: `craft/src/lib.rs`. What the page calls: `craft/src/wasm.rs`. The benchmark: `cargo run -p craft-sim --release --example bench`
+- The world, its event stream, edits, the edit log and rollbacks: `src/cratecraft.rs`
+- The page: `resources/js/pages/Cratecraft.tsx`, `resources/js/craft`
+
+Each address may change about 10 cells a second, 30 at once, and no more sand and water can be placed once an eighth of the world is loose. Every edit goes in a log with a hash of its author's address (never the address). With `CRATECRAFT_TOKEN` set, a bearer of it can read who edited lately at `GET /api/cratecraft/log?minutes=60`, and take back a person's blocks, or everyone's since a time, or start the world afresh, with `POST /api/cratecraft/rollback` and `{"who": "48f3f66b"}`, `{"since": 1796175525}` or `{"reset": true}`. Without the variable both answer 404. The world and the last 20,000 edits are kept in the `snapshots` bucket beside the totals, as `cratecraft/world.bin` and `cratecraft/log.json`, written only when they changed.
 
 ## Crab Tag
 
