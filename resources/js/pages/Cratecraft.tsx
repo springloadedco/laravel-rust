@@ -13,9 +13,40 @@ import { SPRINGLOADED } from '../game/links'
 /** What a press can do: build with a block, pour sand or water, or take away. 0 erases, by the numbers in craft/src/lib.rs. */
 const TOOLS = [...KINDS.filter((kind) => kind.name !== 'Red'), { kind: 0, name: 'Erase', color: 'transparent' }]
 
-type Props = { width: number; height: number; depth: number; cells: number; maxLoose: number }
+type Props = {
+    width: number
+    height: number
+    depth: number
+    cells: number
+    maxLoose: number
+    ticksPerSecond: number
+    rustStepMicros: number
+    phpStepMicros: number
+    phpNoJitStepMicros: number
+}
 
-export default function CratecraftPage({ width, height, depth, cells, maxLoose }: Props) {
+const ms = (micros: number) => `${(micros / 1000).toFixed(micros < 10_000 ? 2 : 1)}\u00a0ms`
+
+/** One language's step against the time a step has, as a bar. */
+function Lane({ name, micros, budget, isRust = false }: { name: string; micros: number; budget: number; isRust?: boolean }) {
+    const isOver = micros > budget
+    return (
+        <div className={isRust ? 'craft-lane is-rust' : 'craft-lane'}>
+            <div className="craft-lane-label">
+                <span>{name}</span>
+                <strong>{isOver ? `${ms(micros)}, too slow` : ms(micros)}</strong>
+            </div>
+            <div className="craft-lane-bar">
+                <span style={{ width: `${Math.min(100, (micros / budget) * 100)}%` }} />
+            </div>
+        </div>
+    )
+}
+
+export default function CratecraftPage(props: Props) {
+    const { width, height, depth, cells, maxLoose, ticksPerSecond, rustStepMicros, phpStepMicros, phpNoJitStepMicros } = props
+    const budget = 1_000_000 / ticksPerSecond
+    const phpShare = phpStepMicros / rustStepMicros
     const canvas = useRef<HTMLCanvasElement>(null)
     const about = useRef<HTMLDialogElement>(null)
     const [tool, setTool] = useState<(typeof TOOLS)[number]>(TOOLS[0])
@@ -51,6 +82,12 @@ export default function CratecraftPage({ width, height, depth, cells, maxLoose }
                             <p className="craft-chip is-sync">
                                 In step with the server · <strong>{count(live.checks)}</strong> {live.checks === 1 ? 'check' : 'checks'}
                             </p>
+                            {live.serverStepMicros > 0 && (
+                                <button className="craft-chip is-race" onClick={() => about.current?.showModal()}>
+                                    A step: <strong>{ms(live.serverStepMicros)}</strong> in Rust · about{' '}
+                                    <strong>{ms(live.serverStepMicros * phpShare)}</strong> in PHP
+                                </button>
+                            )}
                             {!hasBuilt && (
                                 <p className="craft-hint">
                                     <span className="is-mouse">Click to build · drag to turn</span>
@@ -84,8 +121,8 @@ export default function CratecraftPage({ width, height, depth, cells, maxLoose }
 
                 <div className="craft-row">
                     <p className="craft-keys">
-                        <span className="is-mouse">Click to build · right-click to take away · drag to turn · scroll to zoom</span>
-                        <span className="is-touch">Tap to build · hold to pour · drag to turn · pinch to zoom</span>
+                        <span className="is-mouse">Click to build · right-click to take away · drag to turn · right-drag or WASD to move · scroll to zoom · R to reset</span>
+                        <span className="is-touch">Tap to build · hold to pour · drag to turn · two fingers to move and zoom</span>
                     </p>
 
                     <button className="craft-about" onClick={() => about.current?.showModal()}>
@@ -107,6 +144,21 @@ export default function CratecraftPage({ width, height, depth, cells, maxLoose }
                     server a millisecond or so. Up to {count(maxLoose)} cells of sand and water fit, and the world, with a log of every
                     block and who placed it, outlasts a deploy.
                 </p>
+                <h3>Rust against PHP</h3>
+                <p>
+                    The rules are written twice, in Rust and in PHP, line for line, and the same world with the same edits comes out the
+                    same in both, cell for cell. With 20 people pouring and building, on one core of the same machine, a step took:
+                </p>
+                <div className="craft-race">
+                    <Lane name="Rust" micros={rustStepMicros} budget={budget} isRust />
+                    <Lane name="PHP 8.4, JIT on" micros={phpStepMicros} budget={budget} />
+                    <Lane name="PHP 8.4, JIT off" micros={phpNoJitStepMicros} budget={budget} />
+                    <p className="craft-race-note">
+                        Each bar is out of the {ms(budget)} a step has, {ticksPerSecond} times a second. PHP uses {Math.round((phpStepMicros / budget) * 100)}% of the
+                        core for the world alone, beside the other exhibits; Rust uses {Math.round((rustStepMicros / budget) * 100)}%.
+                        The PHP figure on the world is this server's own step, {phpShare.toFixed(1)} times over.
+                    </p>
+                </div>
                 {live && live.stepMicros > 0 && (
                     <dl>
                         <div>

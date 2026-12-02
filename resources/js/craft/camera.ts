@@ -2,23 +2,45 @@ export type Vec3 = [number, number, number]
 
 /** Half the camera's field of view, up and down, in radians. */
 const HALF_FOV = 0.42
+/** Where the camera starts, and goes back to: in front of the logo, a little to its right. */
+const YAW = Math.PI - 0.55
+const PITCH = 0.6
 
-/** A camera that circles the middle of the world: `yaw` around it, `pitch` above it, `distance` from it. */
+/**
+ * A camera that circles a point on the world, `target`: `yaw` around it, `pitch` above it,
+ * `distance` from it. The point moves when the view pans, and toward what's under the cursor
+ * when it zooms.
+ */
 export class Camera {
-    /** In front of the logo, a little to its right. */
-    yaw = Math.PI - 0.55
-    pitch = 0.55
+    yaw = YAW
+    pitch = PITCH
     distance: number
+    target: Vec3
     /** How wide the view is for its height. A tall one, as on a phone, stands further back to fit the world in. */
     aspect = 1
-    readonly minDistance: number
+    readonly minDistance = 10
     readonly maxDistance: number
 
     constructor(private size: { width: number; height: number; depth: number }) {
-        const across = Math.max(size.width, size.depth)
-        this.distance = across * 1.1
-        this.minDistance = across * 0.45
-        this.maxDistance = across * 2.6
+        this.maxDistance = Math.max(size.width, size.depth) * 2.4
+        this.distance = this.start()
+        this.target = this.middle()
+    }
+
+    private start() {
+        return Math.max(this.size.width, this.size.depth) * 1.05
+    }
+
+    private middle(): Vec3 {
+        return [this.size.width / 2, this.size.height / 6, this.size.depth / 2]
+    }
+
+    /** Back to where it started. */
+    reset() {
+        this.yaw = YAW
+        this.pitch = PITCH
+        this.distance = this.start()
+        this.target = this.middle()
     }
 
     turn(yaw: number, pitch: number) {
@@ -26,15 +48,43 @@ export class Camera {
         this.pitch = Math.max(0.08, Math.min(1.5, this.pitch + pitch))
     }
 
-    zoom(factor: number) {
+    /** Move the point the camera circles, by this many CSS pixels across and up the screen. */
+    pan(dx: number, dy: number, pixelsHigh: number) {
+        const { right } = this.basis()
+        const across = Math.hypot(right[0], right[2]) || 1
+        const ahead: Vec3 = [-right[2] / across, 0, right[0] / across]
+        // A pixel moves the ground about as far as it spans at the distance the camera stands...
+        const scale = (2 * Math.tan(HALF_FOV) * this.reach()) / Math.max(1, pixelsHigh)
+        this.target[0] += (-right[0] / across * dx + ahead[0] * dy) * scale
+        this.target[2] += (-right[2] / across * dx + ahead[2] * dy) * scale
+        this.clamp()
+    }
+
+    /** Move closer by `factor` below 1, or further above it, keeping `toward`, if given, where it is on the screen. */
+    zoom(factor: number, toward?: Vec3 | null) {
+        const before = this.distance
         this.distance = Math.max(this.minDistance, Math.min(this.maxDistance, this.distance * factor))
+        const actual = this.distance / before
+        if (toward) {
+            for (let axis = 0; axis < 3; axis++) this.target[axis] = toward[axis] + (this.target[axis] - toward[axis]) * actual
+            this.clamp()
+        }
+    }
+
+    private clamp() {
+        const { width, height, depth } = this.size
+        this.target = [Math.max(0, Math.min(width, this.target[0])), Math.max(0, Math.min(height / 2, this.target[1])), Math.max(0, Math.min(depth, this.target[2]))]
+    }
+
+    /** How far the eye stands from the point it circles, for this shape of view. */
+    private reach() {
+        return this.distance * Math.max(1, 1 / this.aspect) ** 0.75
     }
 
     /** Where the camera is, and which ways are ahead, right and up from it. */
     basis() {
-        const { width, height, depth } = this.size
-        const target: Vec3 = [width / 2, height / 5, depth / 2]
-        const distance = this.distance * Math.max(1, 1 / this.aspect) ** 0.75
+        const target = this.target
+        const distance = this.reach()
         const eye: Vec3 = [
             target[0] + Math.cos(this.pitch) * Math.sin(this.yaw) * distance,
             target[1] + Math.sin(this.pitch) * distance,
@@ -108,7 +158,8 @@ export function pick(cells: Uint8Array, size: { width: number; height: number; d
 
     for (let steps = 0; steps < bounds[0] + bounds[1] + bounds[2]; steps++) {
         const kind = cells[(cell[1] * size.depth + cell[2]) * size.width + cell[0]]
-        if (kind !== 0) return { cell: [...cell] as Vec3, normal, kind }
+        // Water is see-through: a press goes through it to what's beneath...
+        if (kind !== 0 && kind !== 9) return { cell: [...cell] as Vec3, normal, kind }
 
         const axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2
         cell[axis] += step[axis]

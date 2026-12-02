@@ -16,9 +16,10 @@ export const KINDS = [
 ] as const
 const FLOOR = 10
 const LOGO = 11
+const SPRINGLOADED = 12
 const LARAVEL_RED = '#ff2d20'
 
-const PAINT = ['sky', 'floor', 'floor-line'] as const
+const PAINT = ['sky', 'floor', 'floor-line', 'springloaded'] as const
 
 /** Draws the world by following a ray from the camera through each pixel, cell by cell, in a WebGL shader. */
 export class Renderer {
@@ -27,7 +28,7 @@ export class Renderer {
     private texture: WebGLTexture
     private uniforms: Record<string, WebGLUniformLocation | null> = {}
     private palette: Palette<(typeof PAINT)[number]>
-    private colors = new Float32Array(12 * 3)
+    private colors = new Float32Array(13 * 3)
     /** How many pixels the canvas has for each CSS pixel, which drops when frames are slow. */
     private scale: number
     private slow = 0
@@ -112,6 +113,7 @@ export class Renderer {
         camera.aspect = width / height
         const paint = this.palette.at(now)
         this.colors.set(rgb(paint.floor), FLOOR * 3)
+        this.colors.set(rgb(paint.springloaded), SPRINGLOADED * 3)
         const { eye, forward, right, up, tan } = camera.basis()
         const u = this.uniforms
 
@@ -210,7 +212,7 @@ uniform usampler3D cells;
 uniform vec3 size;
 uniform vec3 eye, forward, right, up;
 uniform vec2 lens;
-uniform vec3 colors[12];
+uniform vec3 colors[13];
 uniform vec3 sky[2];
 uniform ivec3 cursor, cursorNormal;
 uniform int cursorMode;

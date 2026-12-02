@@ -83,6 +83,11 @@ A step only visits the 16-cell chunks where something changed in the last tick, 
 - The rules and their tests: `craft/src/lib.rs`. What the page calls: `craft/src/wasm.rs`. The benchmark: `cargo run -p craft-sim --release --example bench`
 - The world, its event stream, edits, the edit log and rollbacks: `src/cratecraft.rs`
 - The page: `resources/js/pages/Cratecraft.tsx`, `resources/js/craft`
+- The same step in PHP, line for line: `craft/bench/craft.php`
+
+The page compares Rust with PHP as Chess does. `craft/bench/craft.php` is the step written again in PHP, and it runs the same crowd as `cargo run -p craft-sim --release --example compare`; the two end on the same hash. On one core of the same machine a step took 1.33 ms in Rust, 10.7 ms in PHP 8.4 with its JIT on and 38.6 ms with it off (medians), against the 33 ms a step has at 30 a second. The page shows the server's own step beside that share of it for PHP.
+
+New worlds have Springloaded's mark, from `resources/springloaded.txt`, standing on either side of the pool, which nobody can take away.
 
 Each address may change about 10 cells a second, 30 at once, and no more sand and water can be placed once an eighth of the world is loose. Every edit goes in a log with a hash of its author's address (never the address). With `CRATECRAFT_TOKEN` set, a bearer of it can read who edited lately at `GET /api/cratecraft/log?minutes=60`, and take back a person's blocks, or everyone's since a time, or start the world afresh, with `POST /api/cratecraft/rollback` and `{"who": "48f3f66b"}`, `{"since": 1796175525}` or `{"reset": true}`. Without the variable both answer 404. The world and the last 20,000 edits are kept in the `snapshots` bucket beside the totals, as `cratecraft/world.bin` and `cratecraft/log.json`, written only when they changed.
 

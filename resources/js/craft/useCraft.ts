@@ -13,6 +13,9 @@ const SAND = 8
 const WATER = 9
 const FLOOR = 10
 const LOGO = 11
+const SPRINGLOADED = 12
+/** What nobody can take away. */
+const FIXED = [FLOOR, LOGO, SPRINGLOADED]
 /** Sand and water are let go from up to this many cells above where they're aimed, so they fall. */
 const DROP = 4
 
@@ -61,10 +64,17 @@ export function useCraft(canvasRef: RefObject<HTMLCanvasElement | null>, kind: n
                     }).catch(() => {})
                 }
 
+                // Where on the world a point on the screen lands, for zooming toward it...
+                const pointAt = (at: { x: number; y: number }) => {
+                    const { eye, direction } = camera.ray(at.x, at.y, canvas.clientWidth / canvas.clientHeight)
+                    const hit = pick(sim.cells(), size, eye, direction)
+                    return hit ? ([hit.cell[0] + 0.5, hit.cell[1] + 0.5, hit.cell[2] + 0.5] as Vec3) : null
+                }
                 const controls = new Controls(
                     canvas,
                     camera,
                     () => current.current === SAND || current.current === WATER,
+                    pointAt,
                     press,
                     (at) => (hover = at),
                 )
@@ -81,11 +91,12 @@ export function useCraft(canvasRef: RefObject<HTMLCanvasElement | null>, kind: n
                     const elapsed = now - last
                     world.advance(Math.min(0.1, Math.max(0, elapsed / 1000)))
                     last = now
+                    controls.frame()
 
                     if (!world.hasWorld) return
                     const hit = hover && aim(hover)
                     const isErasing = current.current === EMPTY
-                    renderer.cursor = hit && (!isErasing || (hit.kind !== FLOOR && hit.kind !== LOGO)) ? { cell: hit.cell, normal: hit.normal, isErasing } : null
+                    renderer.cursor = hit && (!isErasing || !FIXED.includes(hit.kind)) ? { cell: hit.cell, normal: hit.normal, isErasing } : null
                     renderer.upload()
                     renderer.draw(now, elapsed)
                 })
@@ -116,7 +127,7 @@ function plan(sim: Sim, hit: Hit, kind: number): number[] | null {
     const inside = ([x, y, z]: Vec3) => x >= 0 && z >= 0 && y >= 1 && x < sim.width && y < sim.height && z < sim.depth
 
     if (kind === EMPTY) {
-        return hit.kind === FLOOR || hit.kind === LOGO ? null : [EMPTY, ...hit.cell]
+        return FIXED.includes(hit.kind) ? null : [EMPTY, ...hit.cell]
     }
 
     const next: Vec3 = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]]

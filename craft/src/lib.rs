@@ -38,10 +38,11 @@ pub const RED: u8 = 7;
 pub const SAND: u8 = 8;
 /// Water falls, and runs toward the nearest edge it can fall off.
 pub const WATER: u8 = 9;
-/// The floor, and the Laravel logo standing on it, which nothing moves or erases.
+/// The floor, and the Laravel logo and Springloaded's marks standing on it, which nothing moves or erases.
 pub const FLOOR: u8 = 10;
 pub const LOGO: u8 = 11;
-const KINDS: u8 = 12;
+pub const SPRINGLOADED: u8 = 12;
+const KINDS: u8 = 13;
 
 /// What a page may place. `EMPTY` erases.
 pub const PLACEABLE: [u8; 10] = [EMPTY, CHARCOAL, SLATE, TECH_GRAY, WHITE, BLOSSOM, ENERGY, RED, SAND, WATER];
@@ -57,8 +58,9 @@ const REACH: usize = 4;
 const WAKE: usize = REACH + 1;
 
 /// The bytes before the cells: a mark no rules from before had, then the world's size. A page with
-/// other rules can't read a world, and loads afresh.
-const MARK: u8 = 0xc3;
+/// other rules can't read a world, and loads afresh, and a server can't read a world it kept with
+/// other rules, and starts a new one. The mark changes when a new world should replace kept ones.
+const MARK: u8 = 0xc4;
 const HEADER: usize = 4;
 
 const SIDES: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
@@ -119,7 +121,8 @@ impl World {
     }
 
     /// A new world: the Laravel logo standing in the middle, drawn as `#`s in resources/logo.txt at
-    /// half size, with a dune of sand against it and a pool of water in front.
+    /// half size, with a dune of sand against it, a pool of water in front, and Springloaded's mark,
+    /// from resources/springloaded.txt, standing on either side of the pool.
     pub fn new() -> Self {
         let mut world = Self::blank();
         let rows: Vec<&[u8]> = include_str!("../../resources/logo.txt").lines().map(str::as_bytes).collect();
@@ -134,6 +137,19 @@ impl World {
                     // The camera starts in front, looking toward +z, where +x is on its left...
                     for z in back..back + 3 {
                         world.set(left + wide - 1 - x, tall - y, z, LOGO);
+                    }
+                }
+            }
+        }
+
+        let mark: Vec<&[u8]> = include_str!("../../resources/springloaded.txt").lines().map(str::as_bytes).collect();
+        for left in [6, WIDTH - 6 - mark[0].len()] {
+            for (y, row) in mark.iter().enumerate() {
+                for (x, &cell) in row.iter().enumerate() {
+                    if cell == b'#' {
+                        for z in 30..33 {
+                            world.set(left + row.len() - 1 - x, mark.len() - y, z, SPRINGLOADED);
+                        }
                     }
                 }
             }
@@ -215,7 +231,7 @@ impl World {
         let there = self.at(x, y, z);
         let may = force
             || match kind {
-                EMPTY => !matches!(there, EMPTY | FLOOR | LOGO),
+                EMPTY => !matches!(there, EMPTY | FLOOR | LOGO | SPRINGLOADED),
                 WATER => there == EMPTY,
                 _ => matches!(there, EMPTY | WATER),
             };
@@ -528,7 +544,7 @@ mod tests {
     }
 
     #[test]
-    fn people_cant_erase_the_floor_or_the_logo_and_the_server_can() {
+    fn people_cant_erase_the_floor_or_the_logos_and_the_server_can() {
         let mut world = World::new();
         let logo = (0..world.cells.len()).find(|&at| world.cells[at] == LOGO).unwrap();
         let (x, rest) = (logo % WIDTH, logo / WIDTH);
@@ -539,6 +555,12 @@ mod tests {
         assert_eq!(world.edit(&Edit { kind: EMPTY, x: 3, y: 0, z: 3 }), None);
         assert_eq!(world.edit(&erase(EMPTY | FORCE)), Some(LOGO));
         assert_eq!(world.at(x, y, z), EMPTY);
+
+        let mark = (0..world.cells.len()).find(|&at| world.cells[at] == SPRINGLOADED).unwrap();
+        let (x, rest) = (mark % WIDTH, mark / WIDTH);
+        let (z, y) = (rest % DEPTH, rest / DEPTH);
+        assert_eq!(world.edit(&Edit { kind: EMPTY, x: x as u16, y: y as u16, z: z as u16 }), None);
+        assert_eq!(world.at(x, y, z), SPRINGLOADED);
     }
 
     /// A step of a world that visits every chunk, which is what skipping the quiet ones must match.

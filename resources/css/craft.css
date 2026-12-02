@@ -21,11 +21,14 @@ body {
     --c-sky: #fff;
     --c-floor: var(--color-tech-gray-100);
     --c-floor-line: var(--color-tech-gray-300);
+    /* Springloaded's mark in the world, in the ink the logotype takes on the page. */
+    --c-springloaded: var(--color-charcoal);
 
     @variant dark {
         --c-sky: var(--color-slate-750);
         --c-floor: var(--color-slate-600);
         --c-floor-line: var(--color-slate-700);
+        --c-springloaded: var(--color-tech-gray-100);
     }
 
     position: fixed;
@@ -443,4 +446,58 @@ body {
         clip-path: inset(50%);
         white-space: nowrap;
     }
+}
+
+/* Rust against PHP: a third chip, which opens the comparison. */
+.craft .craft-chip.is-race {
+    top: 68px;
+    left: 8px;
+    border: 0;
+    color: var(--veil-ink-soft);
+    font-size: 13px;
+    font-weight: 500;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.craft-dialog h3 {
+    margin: 20px 0 0;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+}
+
+.craft-race {
+    display: grid;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.craft-lane-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+}
+
+.craft-lane-bar {
+    height: 10px;
+    margin-top: 4px;
+    background: var(--rule);
+}
+
+.craft-lane-bar span {
+    display: block;
+    height: 100%;
+    background: var(--ink-soft);
+}
+
+.craft-lane.is-rust .craft-lane-bar span {
+    min-width: 3px;
+    background: var(--color-energy);
+}
+
+.craft-dialog .craft-race-note {
+    margin-top: 4px;
+    font-size: 13px;
 }

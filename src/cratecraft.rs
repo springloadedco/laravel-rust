@@ -42,6 +42,13 @@ const EDITS_AT_ONCE: f64 = 30.0;
 const MAX_LOG: usize = 20_000;
 /// Whose edits the server's rollbacks are, in the log.
 const SERVER: u32 = 0;
+/// How long a step takes with a crowd of 20 pouring and building, in microseconds, in Rust and in
+/// the same rules written in PHP (craft/bench/craft.php), with PHP 8.4's JIT on and off. Medians
+/// of `taskset -c 0 cargo run -p craft-sim --release --example compare` and the PHP script, on one
+/// core of the same machine. The two end on the same hash.
+const RUST_STEP_MICROS: u64 = 1_330;
+const PHP_STEP_MICROS: u64 = 10_730;
+const PHP_NO_JIT_STEP_MICROS: u64 = 38_580;
 
 /// One edit in the log: when, who, where, and what the cell held before and after.
 #[derive(Clone, Copy)]
@@ -251,7 +258,17 @@ pub async fn show() -> Page {
 
     inertia::render(
         "Cratecraft",
-        props! { "width" => WIDTH, "height" => HEIGHT, "depth" => DEPTH, "cells" => CELLS, "maxLoose" => MAX_LOOSE },
+        props! {
+            "width" => WIDTH,
+            "height" => HEIGHT,
+            "depth" => DEPTH,
+            "cells" => CELLS,
+            "maxLoose" => MAX_LOOSE,
+            "ticksPerSecond" => TICKS_PER_SECOND,
+            "rustStepMicros" => RUST_STEP_MICROS,
+            "phpStepMicros" => PHP_STEP_MICROS,
+            "phpNoJitStepMicros" => PHP_NO_JIT_STEP_MICROS,
+        },
     )
 }
 
