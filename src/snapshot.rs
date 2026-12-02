@@ -1,0 +1,79 @@
+//! The site's running totals, kept in Laravel Cloud Object Storage so a deploy or a restart
+//! doesn't set them back to zero: the servers booted, sand poured, pixels placed, requests
+//! answered, and both games' scores. The canvas, the sand world and anything live start afresh.
+//!
+//! A tick reads them from the `snapshots` disk when the process boots, then writes them every
+//! WRITE_EVERY and once more as the process stops. Cloud boots the new process before it stops the
+//! old one, so what the old one counts after the new one has read is lost: at most a few seconds.
+//! Without the disk, such as on your machine, nothing is read or written.
+
+use std::sync::LazyLock;
+use std::time::Duration;
+
+use laravel::storage::{self, NotFound};
+use serde_json::{Value, json};
+use tokio::sync::watch;
+
+use crate::{canvas, game, league, load, sand, servers};
+
+/// The Object Storage bucket's disk name in Laravel Cloud.
+const DISK: &str = "snapshots";
+const PATH: &str = "totals.json";
+pub const WRITE_EVERY: Duration = Duration::from_secs(30);
+/// How long a game waits for the totals before it starts without its scores.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+/// What the bucket held when this process booted, once it has been read: null when it held
+/// nothing or there's no bucket.
+static READ: LazyLock<watch::Sender<Option<Value>>> = LazyLock::new(|| watch::channel(None).0);
+
+/// The tick. It reads the totals until it has them, and only then writes, so a process that
+/// couldn't read never writes over them with its own smaller numbers.
+pub async fn keep() -> laravel::Result<()> {
+    if servers::for_one_visit() {
+        return Ok(());
+    }
+    let Ok(disk) = storage::disk(DISK) else {
+        READ.send_replace(Some(Value::Null));
+        return Ok(());
+    };
+
+    let read = READ.borrow().clone();
+    let Some(read) = read else {
+        let read = match disk.get(PATH).await {
+            Ok(bytes) => serde_json::from_slice(&bytes)?,
+            Err(error) if error.is::<NotFound>() => Value::Null,
+            Err(error) => return Err(error),
+        };
+        servers::restore(&read["servers"]);
+        sand::restore(&read["sand"]);
+        canvas::restore(&read["canvas"]);
+        load::restore(&read["load"]);
+        READ.send_replace(Some(read));
+        return Ok(());
+    };
+
+    let totals = json!({
+        "servers": servers::kept(),
+        "sand": sand::kept(),
+        "canvas": canvas::kept(),
+        "load": load::kept(),
+        // A game that hasn't started since the boot still has the scores it was read with.
+        "tag": game::kept().unwrap_or_else(|| read["tag"].clone()),
+        "league": league::kept().unwrap_or_else(|| read["league"].clone()),
+    });
+
+    disk.put(PATH, serde_json::to_vec(&totals)?).await
+}
+
+/// A game's scores as they were read at boot, null when there were none, or `None` when they
+/// couldn't be read in time. A game that starts without them never writes its own, which would
+/// replace them.
+pub async fn read(game: &str) -> Option<Value> {
+    let mut reading = READ.subscribe();
+    let Ok(Ok(read)) = tokio::time::timeout(PATIENCE, reading.wait_for(Option::is_some)).await else {
+        return None;
+    };
+
+    read.as_ref().map(|read| read[game].clone())
+}

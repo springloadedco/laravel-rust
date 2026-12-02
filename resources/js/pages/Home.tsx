@@ -102,7 +102,7 @@ function WhereItRuns({ reading }: { reading: Reading }) {
                         <dd>{count(load.mostOpen)}</dd>
                     </div>
                     <div>
-                        <dt>Answered since it booted</dt>
+                        <dt>Answered in all</dt>
                         <dd>{count(load.answered)} requests</dd>
                     </div>
                 </dl>

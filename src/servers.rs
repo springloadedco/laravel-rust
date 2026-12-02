@@ -19,7 +19,7 @@ use laravel::inertia::{self, props};
 use laravel::process::Process;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::ToSpan;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, broadcast};
 
@@ -45,7 +45,7 @@ const KEPT_FROM_VISITOR: [HeaderName; 4] =
 
 /// A server's whole life, as the server that started it saw it. Times are microseconds after the
 /// visit got a slot.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Life {
     number: u64,
@@ -129,6 +129,11 @@ pub fn begin() {
     }
 
     let _ = BORN.set(born);
+}
+
+/// Whether this process is a server started for one visit, which keeps nothing.
+pub fn for_one_visit() -> bool {
+    born().is_some()
 }
 
 /// Call when the routes are registered.
@@ -303,6 +308,35 @@ pub fn glance() -> Value {
     let latest = NURSERY.lives.lock().unwrap().back().map(|life| life.exited);
 
     json!({ "born": NURSERY.born.load(Ordering::Relaxed), "latestLived": latest })
+}
+
+/// What outlasts this process: how many servers it has started, the shortest life, and the
+/// lives a page sees first.
+pub fn kept() -> Value {
+    let lives = NURSERY.lives.lock().unwrap();
+    let recent: Vec<&Life> = lives.iter().skip(lives.len().saturating_sub(RECENT)).collect();
+
+    json!({ "born": NURSERY.born.load(Ordering::Relaxed), "shortest": *NURSERY.shortest.lock().unwrap(), "recent": recent })
+}
+
+/// Adds what an earlier process kept to what this one has started since it booted.
+pub fn restore(kept: &Value) {
+    NURSERY.born.fetch_add(kept["born"].as_u64().unwrap_or(0), Ordering::Relaxed);
+
+    if let Ok(earlier) = Life::deserialize(&kept["shortest"]) {
+        let mut shortest = NURSERY.shortest.lock().unwrap();
+        if shortest.as_ref().is_none_or(|shortest| earlier.exited < shortest.exited) {
+            *shortest = Some(earlier);
+        }
+    }
+
+    let recent = Vec::<Life>::deserialize(&kept["recent"]).unwrap_or_default();
+    let mut lives = NURSERY.lives.lock().unwrap();
+    for life in recent.into_iter().rev() {
+        if lives.len() < REMEMBERED {
+            lives.push_front(life);
+        }
+    }
 }
 
 #[laravel::query]

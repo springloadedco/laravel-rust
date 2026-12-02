@@ -18,11 +18,13 @@ const WINDOW: usize = 60;
 const TICKS_PER_SECOND: f64 = 100.0;
 
 static ANSWERED: AtomicU64 = AtomicU64::new(0);
+/// What earlier processes answered, kept apart so this one's seconds count only its own.
+static ANSWERED_BEFORE: AtomicU64 = AtomicU64::new(0);
 static OPEN: AtomicU64 = AtomicU64::new(0);
 static MOST_OPEN: AtomicU64 = AtomicU64::new(0);
 
 /// The requests answered and the CPU ticks spent in each of the last WINDOW seconds, and the most
-/// requests answered in any one second since this process booted.
+/// requests answered in any one second, which outlasts this process.
 struct Seconds {
     recent: VecDeque<(u64, u64)>,
     busiest: u64,
@@ -108,7 +110,7 @@ pub fn glance() -> Value {
     let (requests, ticks) = seconds.recent.iter().fold((0, 0), |(requests, ticks), second| (requests + second.0, ticks + second.1));
 
     json!({
-        "answered": ANSWERED.load(Ordering::Relaxed),
+        "answered": answered(),
         "perSecond": requests as f64 / counted,
         "busiest": seconds.busiest,
         "open": OPEN.load(Ordering::Relaxed),
@@ -116,4 +118,20 @@ pub fn glance() -> Value {
         // CPUs busy on average over the window: 0.25 is a quarter of one CPU.
         "cpu": ticks as f64 / TICKS_PER_SECOND / counted,
     })
+}
+
+fn answered() -> u64 {
+    ANSWERED_BEFORE.load(Ordering::Relaxed) + ANSWERED.load(Ordering::Relaxed)
+}
+
+/// The requests answered, the busiest second and the most held open, which outlast this process.
+pub fn kept() -> Value {
+    json!({ "answered": answered(), "busiest": SECONDS.lock().unwrap().busiest, "mostOpen": MOST_OPEN.load(Ordering::Relaxed) })
+}
+
+pub fn restore(kept: &Value) {
+    ANSWERED_BEFORE.fetch_add(kept["answered"].as_u64().unwrap_or(0), Ordering::Relaxed);
+    MOST_OPEN.fetch_max(kept["mostOpen"].as_u64().unwrap_or(0), Ordering::Relaxed);
+    let mut seconds = SECONDS.lock().unwrap();
+    seconds.busiest = seconds.busiest.max(kept["busiest"].as_u64().unwrap_or(0));
 }

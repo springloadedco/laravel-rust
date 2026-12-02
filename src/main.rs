@@ -14,6 +14,7 @@ mod league;
 mod load;
 mod sand;
 mod servers;
+mod snapshot;
 
 struct HandleInertiaRequests;
 
@@ -84,6 +85,9 @@ fn main() -> ExitCode {
         })
         .with_middleware(|config, _| middleware(config))
         .with_head(|config, _| head(config))
+        .with_ticks(|ticks, _| {
+            ticks.every(snapshot::WRITE_EVERY, snapshot::keep).name("snapshot").immediately().run_on_shutdown();
+        })
         .booted(|_| async {
             home::begin();
             cloud::begin();

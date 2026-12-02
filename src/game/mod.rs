@@ -92,6 +92,9 @@ struct Server {
 /// What the page shows before its socket connects, refreshed every second.
 static SUMMARY: LazyLock<Mutex<Value>> = LazyLock::new(|| Mutex::new(Value::Null));
 
+/// Everyone's points, refreshed every second once the game has started, to outlast this process.
+static KEPT: Mutex<Option<Value>> = Mutex::new(None);
+
 /// The game's command channel. The first use starts the game.
 static GAME: LazyLock<mpsc::UnboundedSender<Command>> = LazyLock::new(|| {
     let (commands, inbox) = mpsc::unbounded_channel();
@@ -105,6 +108,11 @@ async fn run(mut inbox: mpsc::UnboundedReceiver<Command>) {
     let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |since| since.as_nanos() as u64);
     let mut server =
         Server { world: World::new(seed), viewers: HashMap::new(), spotlight: None, sent: 0, bytes: 0 };
+    let earlier = crate::snapshot::read("tag").await;
+    let keeps = earlier.is_some();
+    for (account, name, points) in earlier.and_then(|earlier| Vec::<(String, String, u32)>::deserialize(earlier).ok()).unwrap_or_default() {
+        server.world.restore_score(account, name, points);
+    }
 
     let mut ticker = tokio::time::interval(Duration::from_secs(1) / sim::TICKS_PER_SECOND);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -134,6 +142,9 @@ async fn run(mut inbox: mpsc::UnboundedReceiver<Command>) {
             let stats = server.stats(busy / ticks, slowest, second.elapsed());
             server.broadcast(&stats);
             *SUMMARY.lock().unwrap() = stats;
+            if keeps {
+                *KEPT.lock().unwrap() = Some(json!(server.world.scores().collect::<Vec<_>>()));
+            }
             (busy, slowest, ticks, second) = (Duration::ZERO, Duration::ZERO, 0, Instant::now());
             (server.sent, server.bytes) = (0, 0);
         }
@@ -450,6 +461,11 @@ pub fn glance() -> Value {
     let summary = SUMMARY.lock().unwrap();
 
     json!({ "people": summary.get("people"), "bots": summary.get("bots") })
+}
+
+/// Everyone's points, or `None` before the game has started or when it started without the earlier ones.
+pub fn kept() -> Option<Value> {
+    KEPT.lock().unwrap().clone()
 }
 
 pub async fn show() -> Page {

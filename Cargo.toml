@@ -10,7 +10,7 @@ axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
 chess = { path = "chess" }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-laravel-rust = "0.1.1"
+laravel-rust = { version = "0.1.1", features = ["s3"] }
 league-sim = { path = "sim" }
 sand-sim = { path = "sand" }
 serde = { version = "1.0.229", features = ["derive"] }

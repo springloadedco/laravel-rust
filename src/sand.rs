@@ -144,6 +144,15 @@ pub fn glance() -> Value {
     json!({ "here": SAND.here.load(Ordering::Relaxed), "strokes": SAND.strokes.load(Ordering::Relaxed) })
 }
 
+/// The strokes poured, which outlast this process.
+pub fn kept() -> Value {
+    json!({ "strokes": SAND.strokes.load(Ordering::Relaxed) })
+}
+
+pub fn restore(kept: &Value) {
+    SAND.strokes.fetch_add(kept["strokes"].as_u64().unwrap_or(0), Ordering::Relaxed);
+}
+
 pub async fn show() -> Page {
     head::merge(
         Head::new()

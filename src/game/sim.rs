@@ -341,6 +341,16 @@ impl World {
         leaders
     }
 
+    /// Everyone's points by the account they play for, as accounts, names and points.
+    pub fn scores(&self) -> impl Iterator<Item = (&str, &str, u32)> {
+        self.scores.iter().map(|(account, score)| (account.as_str(), score.name.as_str(), score.points))
+    }
+
+    /// Gives an account the points it earned before, on top of any it has earned since.
+    pub fn restore_score(&mut self, account: String, name: String, points: u32) {
+        self.scores.entry(account).or_insert(Score { name, points: 0 }).points += points;
+    }
+
     pub fn drain_events(&mut self) -> std::vec::Drain<'_, Event> {
         self.events.drain(..)
     }

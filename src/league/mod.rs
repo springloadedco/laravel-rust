@@ -20,7 +20,7 @@ use laravel::http::Request;
 use laravel::inertia::{self, Page, props};
 use laravel::rate_limit::{self, Limit};
 use league_sim::{Events, Input, SEATS, TICKS_PER_SECOND, WIRE_SIZE, World, event, team_of};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -127,7 +127,7 @@ impl Room {
 }
 
 /// What someone has done across every match they played.
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 struct Account {
     name: String,
     goals: u32,
@@ -135,8 +135,8 @@ struct Account {
     wins: u32,
 }
 
-/// Every goal and every match each team has won since the server started.
-#[derive(Default)]
+/// Every goal and every match each team has won, which outlast this process.
+#[derive(Default, Serialize, Deserialize)]
 struct Tally {
     goals: [u64; 2],
     wins: [u64; 2],
@@ -158,6 +158,10 @@ struct Server {
 /// What the page shows before its socket connects, refreshed every second.
 static SUMMARY: LazyLock<Mutex<Value>> = LazyLock::new(|| Mutex::new(Value::Null));
 
+/// Everyone's goals and wins and the teams' tally, refreshed every second once the league has
+/// started, to outlast this process.
+static KEPT: Mutex<Option<Value>> = Mutex::new(None);
+
 /// The league's command channel. The first use starts the league.
 static LEAGUE: LazyLock<mpsc::UnboundedSender<Command>> = LazyLock::new(|| {
     let (commands, inbox) = mpsc::unbounded_channel();
@@ -170,6 +174,11 @@ static NEXT_VIEWER: AtomicU32 = AtomicU32::new(1);
 async fn run(mut inbox: mpsc::UnboundedReceiver<Command>) {
     let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |since| since.as_nanos() as u64);
     let mut server = Server::new(seed);
+    let earlier = crate::snapshot::read("league").await;
+    let keeps = earlier.is_some();
+    let earlier = earlier.unwrap_or_default();
+    server.accounts = HashMap::deserialize(&earlier["accounts"]).unwrap_or_default();
+    server.tally = Tally::deserialize(&earlier["tally"]).unwrap_or_default();
 
     let mut ticker = tokio::time::interval(Duration::from_secs(1) / TICKS_PER_SECOND);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -199,6 +208,9 @@ async fn run(mut inbox: mpsc::UnboundedReceiver<Command>) {
             let stats = server.stats(busy / ticks, slowest, second.elapsed());
             server.broadcast(&stats);
             *SUMMARY.lock().unwrap() = stats;
+            if keeps {
+                *KEPT.lock().unwrap() = Some(json!({ "accounts": server.accounts, "tally": server.tally }));
+            }
             (busy, slowest, ticks, second) = (Duration::ZERO, Duration::ZERO, 0, Instant::now());
             (server.sent, server.bytes) = (0, 0);
         }
@@ -521,6 +533,12 @@ pub fn glance() -> Value {
     let summary = SUMMARY.lock().unwrap();
 
     json!({ "people": summary.get("people"), "matches": summary.get("matches") })
+}
+
+/// Everyone's goals and wins and the teams' tally, or `None` before the league has started or
+/// when it started without the earlier ones.
+pub fn kept() -> Option<Value> {
+    KEPT.lock().unwrap().clone()
 }
 
 pub async fn show() -> Page {

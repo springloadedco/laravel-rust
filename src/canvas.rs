@@ -95,6 +95,22 @@ pub fn glance() -> serde_json::Value {
     })
 }
 
+/// The pixels placed, resets and requests, which outlast this process. The canvas doesn't.
+pub fn kept() -> serde_json::Value {
+    json!({
+        "pixelsPlaced": CANVAS.pixels_placed.load(Ordering::Relaxed),
+        "resets": CANVAS.resets.load(Ordering::Relaxed),
+        "requests": CANVAS.requests.load(Ordering::Relaxed),
+    })
+}
+
+pub fn restore(kept: &serde_json::Value) {
+    let add = |counter: &AtomicU64, key: &str| counter.fetch_add(kept[key].as_u64().unwrap_or(0), Ordering::Relaxed);
+    add(&CANVAS.pixels_placed, "pixelsPlaced");
+    add(&CANVAS.resets, "resets");
+    add(&CANVAS.requests, "requests");
+}
+
 /// Resident memory of this process in bytes, from /proc on Linux.
 pub(crate) fn memory() -> u64 {
     std::fs::read_to_string("/proc/self/statm")
