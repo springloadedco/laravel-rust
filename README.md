@@ -6,7 +6,7 @@ Six exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.
 - **Sand** (`/sand`): one world of falling sand that everyone pours into. The server and the page step it with the same Rust.
 - **Crab Tag** (`/tag`): a few players hatch as crabs, a crab that touches an artisan turns them into a crab, and the round ends when nobody is left to pinch or after 90 seconds.
 - **Crate League** (`/league`): car soccer, three a side, PHP against Rust. Bots drive every seat nobody has taken, and a new match opens whenever the others are full.
-- **Pixel canvas** (`/canvas`): a canvas everyone paints on, over server-sent events.
+- **Pixel canvas** (`/canvas`): a canvas of a million pixels everyone paints on, over server-sent events, which the server maps into territories every second.
 - **Chess** (`/chess`): play the server, and watch it search beside the same engine in PHP.
 
 The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open. The running totals, such as servers booted, strokes poured, requests answered, everyone's pixels on the canvas and both games' scores, outlast deploys: `src/snapshot.rs` reads them at boot from the Laravel Cloud Object Storage bucket attached as the `snapshots` disk, and writes them every 30 seconds and as the process stops. Without that disk they start from zero. Links between the pages are Inertia visits, so moving between exhibits doesn't reload the document.
@@ -85,7 +85,33 @@ The page moves your own player right away and corrects toward the server's posit
 
 ## Pixel canvas
 
-Every viewer holds one request open, and each pixel goes out on all of them as it's placed: `src/canvas.rs`, `resources/js/pages/Canvas.tsx`.
+The canvas is 1024 by 1024 pixels, and each pixel remembers who painted it. Every viewer holds one request open, and each stroke goes out on all of them as it's placed. A stroke is the path a brush was dragged through, so a page sends a few a second rather than one for every pixel.
+
+Once a second, while anyone has the page open, the server labels the whole canvas: every patch of painted pixels of one colour that touch up, down, left or right is one region, and the ten biggest are territories, each belonging to whoever painted most of it. The logo and the black background belong to nobody. Labelling runs on the blocking pool, so the exhibits' loops keep their beat. The page outlines the territories, ranks them, and shows how long the labelling took.
+
+You can drag the view around and zoom in: pinch with two fingers on a phone, or scroll on a desktop. The Paint and Move switch says what dragging with one finger or the mouse does, and holding space or the right button moves the view too.
+
+- The labelling and its tests: `territory/src/lib.rs`
+- The canvas, its strokes and the territories: `src/canvas.rs`
+- The page: `resources/js/pages/Canvas.tsx`
+
+`territory/bench/territory.php` is the same labelling in PHP, line for line, and they find the same regions in the same order. The page doesn't run PHP: its PHP lanes are the server's own time that second, multiplied by how much longer PHP took on the same machine. Both label the same canvas, 60,000 strokes from 300 painters, held to one core:
+
+```sh
+cargo run -p territory --release --example bench
+php -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M -d memory_limit=1G territory/bench/territory.php
+php -d opcache.enable_cli=1 -d opcache.jit=off -d memory_limit=1G territory/bench/territory.php
+```
+
+| Labelling 1,048,576 pixels | Median time | Compared with Rust | Memory   |
+| -------------------------- | ----------- | ------------------ | -------- |
+| Rust (release)             | 8.1 ms      |                    | 16 MB    |
+| PHP 8.4, JIT on            | 30.2 ms     | 3.7×               | 91 MB    |
+| PHP 8.4, JIT off           | 124.6 ms    | 15.3×              |          |
+
+Each time is the median of 21 runs, and the middle of three such runs, on one core (`taskset -c 2`) of a 4-core sandbox. Memory is the whole process at its peak. Both found 22,801 regions, and the labels hash to 948178242. If the regions or the hash differ, the two have drifted apart.
+
+On the server, held to one core, Sand's beats stayed 33 ms apart with labelling running every second on a well-painted canvas: 35.0 ms at the 99th percentile, as without it. A canvas of one-pixel noise of every colour is the worst case, 909,857 regions, labelled in 11 to 18 ms. Sand's beats then stayed 33.1 ms apart at the median, 43 ms at the 99th percentile.
 
 Beside who's here now, the page ranks everyone by the pixels they've ever placed. Like Crab Tag's points, they belong to the key the browser keeps in localStorage and show under the name it last painted with, the same name Crab Tag and Crate League use. A reset doesn't touch them, and they're kept with the running totals.
 

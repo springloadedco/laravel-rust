@@ -1576,6 +1576,7 @@ dependencies = [
  "sand-sim",
  "serde",
  "serde_json",
+ "territory",
  "tokio",
  "tracing",
 ]
@@ -3814,6 +3815,10 @@ dependencies = [
  "rustix",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "territory"
+version = "0.1.0"
 
 [[package]]
 name = "textwrap"

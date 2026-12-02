@@ -15,11 +15,12 @@ league-sim = { path = "sim" }
 sand-sim = { path = "sand" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+territory = { path = "territory" }
 tracing = "0.1"
 tokio = { version = "1.54.1", features = ["sync", "time", "macros"] }
 
 [workspace]
-members = ["sim", "sand", "chess"]
+members = ["sim", "sand", "chess", "territory"]
 
 # The games' rules as the pages load them: `npm run build:sim`.
 [profile.wasm]
