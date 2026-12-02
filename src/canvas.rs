@@ -11,6 +11,7 @@ use laravel::http::{Json, Request};
 use laravel::inertia::{self, Page, props};
 use laravel::OrAbort as _;
 use laravel::rate_limit::{self, Limit};
+use serde::Deserialize as _;
 use serde_json::json;
 use tokio::sync::broadcast;
 
@@ -25,6 +26,9 @@ const MAX_BRUSH: u8 = 8;
 
 /// The longest name on the roster, in characters.
 pub(crate) const MAX_NAME: usize = 20;
+
+/// How many painters the all-time leaderboard shows.
+const LEADERS: usize = 10;
 
 /// What every open event stream hears about.
 #[derive(Clone)]
@@ -42,6 +46,12 @@ struct Seat {
     votes_to_reset: bool,
 }
 
+/// Everything someone has painted, under the name they last painted with.
+struct Painter {
+    name: String,
+    pixels: u64,
+}
+
 struct Canvas {
     pixels: Mutex<Vec<u8>>,
     updates: broadcast::Sender<Update>,
@@ -49,6 +59,9 @@ struct Canvas {
     seats: Mutex<HashMap<String, Seat>>,
     /// How many pixels each name has placed since the last reset.
     painted: Mutex<HashMap<String, u64>>,
+    /// Every painter's pixels since the totals began, by the account their page's key names, as
+    /// Crab Tag keeps its points. Resets don't touch it, and deploys don't either (snapshot.rs).
+    painters: Mutex<HashMap<String, Painter>>,
     pixels_placed: AtomicU64,
     resets: AtomicU64,
     requests: AtomicU64,
@@ -60,6 +73,7 @@ static CANVAS: LazyLock<Canvas> = LazyLock::new(|| Canvas {
     updates: broadcast::channel(4096).0,
     seats: Mutex::new(HashMap::new()),
     painted: Mutex::new(HashMap::new()),
+    painters: Mutex::new(HashMap::new()),
     pixels_placed: AtomicU64::new(0),
     resets: AtomicU64::new(0),
     requests: AtomicU64::new(0),
@@ -95,20 +109,46 @@ pub fn glance() -> serde_json::Value {
     })
 }
 
-/// The pixels placed, resets and requests, which outlast this process. The canvas doesn't.
+/// The pixels placed, resets, requests and everyone's pixels, as accounts, names and pixels,
+/// which outlast this process. The canvas doesn't.
 pub fn kept() -> serde_json::Value {
+    let painters: Vec<_> = CANVAS
+        .painters
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(account, painter)| json!([account, painter.name, painter.pixels]))
+        .collect();
+
     json!({
         "pixelsPlaced": CANVAS.pixels_placed.load(Ordering::Relaxed),
         "resets": CANVAS.resets.load(Ordering::Relaxed),
         "requests": CANVAS.requests.load(Ordering::Relaxed),
+        "painters": painters,
     })
 }
 
+/// Adds what was kept to what this process has counted since it booted. A painter who has
+/// painted since keeps the name they painted with.
 pub fn restore(kept: &serde_json::Value) {
     let add = |counter: &AtomicU64, key: &str| counter.fetch_add(kept[key].as_u64().unwrap_or(0), Ordering::Relaxed);
     add(&CANVAS.pixels_placed, "pixelsPlaced");
     add(&CANVAS.resets, "resets");
     add(&CANVAS.requests, "requests");
+
+    let earlier = Vec::<(String, String, u64)>::deserialize(&kept["painters"]).unwrap_or_default();
+    let mut painters = CANVAS.painters.lock().unwrap();
+    for (account, name, pixels) in earlier {
+        painters.entry(account).or_insert(Painter { name, pixels: 0 }).pixels += pixels;
+    }
+}
+
+/// The painters with the most pixels of all time, as names and pixels.
+fn leaders() -> Vec<serde_json::Value> {
+    let painters = CANVAS.painters.lock().unwrap();
+    let mut leaders: Vec<(&str, u64)> = painters.values().map(|painter| (painter.name.as_str(), painter.pixels)).collect();
+    leaders.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    leaders.into_iter().take(LEADERS).map(|(name, pixels)| json!([name, pixels])).collect()
 }
 
 /// Resident memory of this process in bytes, from /proc on Linux.
@@ -163,6 +203,7 @@ fn stats() -> serde_json::Value {
 
     json!({
         "people": people,
+        "leaders": leaders(),
         "watching": seats.len() - named,
         "viewers": seats.len(),
         "resetVotes": yes,
@@ -208,13 +249,15 @@ struct Stroke {
     color: u8,
     brush: Option<u8>,
     name: String,
+    /// The page's Crab Tag key, which says whose pixels these are.
+    key: Option<String>,
 }
 
 pub async fn stroke(request: Request) -> laravel::Result<Json<serde_json::Value>> {
     CANVAS.requests.fetch_add(1, Ordering::Relaxed);
     rate_limit::attempt(&format!("strokes:{}", request.ip()), Limit::per_second(60)).await??;
 
-    let Stroke { x, y, color, brush, name } = request.parse()?;
+    let Stroke { x, y, color, brush, name, key } = request.parse()?;
     let brush = brush.unwrap_or(1);
     let name = clean_name(&name).or_abort(422)?;
     laravel::abort_if(usize::from(x) >= SIZE || usize::from(y) >= SIZE || color > 15, 422)?;
@@ -232,6 +275,13 @@ pub async fn stroke(request: Request) -> laravel::Result<Json<serde_json::Value>
 
     let area = ((right - left) * (bottom - top)) as u64;
     CANVAS.pixels_placed.fetch_add(area, Ordering::Relaxed);
+    // A page from before keys counts for its name, which no key can look like...
+    let account = key.filter(|key| crate::game::usable_key(key)).unwrap_or_else(|| format!("name:{name}"));
+    let mut painters = CANVAS.painters.lock().unwrap();
+    let painter = painters.entry(account).or_insert_with(|| Painter { name: name.clone(), pixels: 0 });
+    painter.name.clone_from(&name);
+    painter.pixels += area;
+    drop(painters);
     *CANVAS.painted.lock().unwrap().entry(name).or_default() += area;
     let _ = CANVAS.updates.send(Update::Stroke { x, y, color, brush });
 

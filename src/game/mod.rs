@@ -534,11 +534,12 @@ impl Input {
 
 /// The account a page's key names. A page without a usable key gets an account of its own.
 pub(crate) fn account(key: Option<String>) -> String {
-    let usable = |key: &String| {
-        (16..=64).contains(&key.len()) && key.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    };
+    key.filter(|key| usable_key(key)).unwrap_or_else(|| laravel::str::random(32))
+}
 
-    key.filter(usable).unwrap_or_else(|| laravel::str::random(32))
+/// Whether a page's key can name an account: 16 to 64 letters, digits and dashes.
+pub(crate) fn usable_key(key: &str) -> bool {
+    (16..=64).contains(&key.len()) && key.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
 async fn play(socket: WebSocket) {

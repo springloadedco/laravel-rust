@@ -9,7 +9,7 @@ Six exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.
 - **Pixel canvas** (`/canvas`): a canvas everyone paints on, over server-sent events.
 - **Chess** (`/chess`): play the server, and watch it search beside the same engine in PHP.
 
-The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open. The running totals, such as servers booted, strokes poured, requests answered and both games' scores, outlast deploys: `src/snapshot.rs` reads them at boot from the Laravel Cloud Object Storage bucket attached as the `snapshots` disk, and writes them every 30 seconds and as the process stops. Without that disk they start from zero. Links between the pages are Inertia visits, so moving between exhibits doesn't reload the document.
+The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open. The running totals, such as servers booted, strokes poured, requests answered, everyone's pixels on the canvas and both games' scores, outlast deploys: `src/snapshot.rs` reads them at boot from the Laravel Cloud Object Storage bucket attached as the `snapshots` disk, and writes them every 30 seconds and as the process stops. Without that disk they start from zero. Links between the pages are Inertia visits, so moving between exhibits doesn't reload the document.
 
 ```sh
 cp .env.example .env
@@ -86,6 +86,8 @@ The page moves your own player right away and corrects toward the server's posit
 ## Pixel canvas
 
 Every viewer holds one request open, and each pixel goes out on all of them as it's placed: `src/canvas.rs`, `resources/js/pages/Canvas.tsx`.
+
+Beside who's here now, the page ranks everyone by the pixels they've ever placed. Like Crab Tag's points, they belong to the key the browser keeps in localStorage and show under the name it last painted with, the same name Crab Tag and Crate League use. A reset doesn't touch them, and they're kept with the running totals.
 
 ## Chess
 

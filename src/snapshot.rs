@@ -1,6 +1,6 @@
 //! The site's running totals, kept in Laravel Cloud Object Storage so a deploy or a restart
-//! doesn't set them back to zero: the servers booted, sand poured, pixels placed, requests
-//! answered, chess moves played, and both games' scores. The canvas, the sand world and anything
+//! doesn't set them back to zero: the servers booted, sand poured, pixels placed and who placed
+//! them, requests answered, chess moves played, and both games' scores. The canvas, the sand world and anything
 //! live start afresh.
 //!
 //! A tick reads them from the `snapshots` disk when the process boots, then writes them every

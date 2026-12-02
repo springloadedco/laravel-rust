@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react'
 
 import { ExhibitLayout } from '../exhibits/ExhibitLayout'
 import { track } from '../exhibits/fathom'
+import { playerKey, store, stored } from '../game/storage'
 
 // PICO-8's palette, with Laravel red (#ff2d20) in place of its red. Index 0 is the background.
 const PALETTE = [
@@ -15,6 +16,8 @@ type Person = { name: string; pixels: number; votedToReset: boolean }
 
 type Stats = {
     people: Person[]
+    /** The most pixels of all time, as names and pixels. */
+    leaders: [name: string, pixels: number][]
     watching: number
     viewers: number
     resetVotes: number
@@ -39,7 +42,9 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
     // The server's canvas as last heard, so a rejected stroke can be put back.
     const known = useRef(pixels.split('').map((c) => parseInt(c, 16)))
 
-    const [name, setName] = useState(() => localStorage.getItem('name') ?? '')
+    // Whose pixels these are, from the key Crab Tag plays with. Read once: where storage is blocked, each read makes a new one.
+    const [key] = useState(playerKey)
+    const [name, setName] = useState(() => stored('name') ?? '')
     const [draft, setDraft] = useState(name)
     const [editing, setEditing] = useState(!name)
     const [color, setColor] = useState(8)
@@ -95,7 +100,7 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
         event.preventDefault()
         const cleaned = draft.trim().slice(0, maxName)
         if (!cleaned) return
-        localStorage.setItem('name', cleaned)
+        store('name', cleaned)
         setName(cleaned)
         setEditing(false)
     }
@@ -122,7 +127,7 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
         const y = Math.max(0, cy - Math.floor((brush - 1) / 2))
 
         fill(x, y, color, brush)
-        const response = await post('/api/strokes', { x, y, color, brush, name })
+        const response = await post('/api/strokes', { x, y, color, brush, name, key })
         if (!response.ok) restore(x, y, brush)
         if (response.status === 429) {
             setLimited(true)
@@ -248,6 +253,18 @@ export default function Canvas({ size, maxName, pixels, stats: initialStats, ren
                         </ul>
                         {stats.watching > 0 && <p className="watching">+ {stats.watching.toLocaleString()} watching</p>}
 
+                        <h2 className="all-time">All time</h2>
+                        <ol className="roster leaders">
+                            {stats.leaders.map(([leader, pixels], index) => (
+                                <li key={`${index}-${leader}`} className={leader === name ? 'me' : ''}>
+                                    <span className="rank">{index + 1}</span>
+                                    <span className="name">{leader}</span>
+                                    <span className="count">{pixels.toLocaleString()}</span>
+                                </li>
+                            ))}
+                            {stats.leaders.length === 0 && <li className="empty">Nobody has painted yet</li>}
+                        </ol>
+
                         <div className="reset">
                             <h2>Reset to the logo</h2>
                             <div className="meter">
@@ -337,6 +354,11 @@ const CSS = `
     .pixel .roster .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pixel .roster .voted { margin-left: 6px; color: var(--ink-soft); }
     .pixel .roster .count, .pixel .roster .empty { color: var(--ink-soft); }
+    .pixel .all-time { margin-top: 36px; }
+    .pixel .leaders { max-height: none; }
+    .pixel .leaders .rank { min-width: 2ch; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+    .pixel .leaders .name { margin-right: auto; }
+    .pixel .roster .count { font-variant-numeric: tabular-nums; }
     .pixel .watching { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
     .pixel .reset { margin-top: 36px; }
     .pixel .reset p { margin: 10px 0 14px; color: var(--ink-soft); font-size: 14px; }
