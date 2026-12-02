@@ -332,6 +332,9 @@ a:hover > .primary {
 .shortest strong {
     /* The brand's highlighter, held still: a band of Energy behind the number, or a stroke on dark. */
     background-image: linear-gradient(to top, var(--highlight));
+    background-repeat: no-repeat;
+    /* In lengths, so the stroke can redraw under another server's number (roll.ts). */
+    background-size: 100% 100%;
     font-weight: 900;
 }
 
@@ -355,6 +358,8 @@ a:hover > .primary {
 }
 
 .certificate dd {
+    /* Its box spans the row, so a value that arrives or changes doesn't move it. */
+    flex: 1;
     font-weight: 500;
     text-align: right;
 }
@@ -368,6 +373,30 @@ a:hover > .primary {
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 28px;
+}
+
+.exhibit .actions .primary[aria-busy='true'] {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+/* A button that keeps its place before it can be used, so nothing moves when it can. */
+.exhibit .is-waiting {
+    visibility: hidden;
+    opacity: 0;
+}
+
+/* The longest of an element's texts holds its place, under the one it shows. */
+.holds {
+    display: grid;
+}
+
+.holds > * {
+    grid-area: 1 / 1;
+}
+
+.holds > [aria-hidden='true'] {
+    visibility: hidden;
 }
 
 .explain {
@@ -430,8 +459,12 @@ a:hover > .primary {
 }
 
 .clock {
+    /* As wide as any time under 100 ms, and against the right edge, so its digits change without moving it. */
+    min-width: 5.3em;
+    margin-left: auto;
     font-size: 24px;
     font-weight: 900;
+    text-align: right;
 }
 
 .track {
@@ -441,6 +474,10 @@ a:hover > .primary {
     height: 40px;
     margin-top: 16px;
     overflow: hidden;
+}
+
+.track:empty {
+    background: var(--tint);
 }
 
 .phase {
@@ -538,7 +575,10 @@ a:hover > .primary {
 
 .feed ol {
     display: grid;
+    align-content: start;
     gap: 8px;
+    /* Room for every row the feed shows, before they arrive. */
+    min-height: calc(12 * 1.5em + 11 * 8px);
     margin-top: 16px;
     font-size: 14px;
 }

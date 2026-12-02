@@ -1,10 +1,10 @@
-import { router } from '@inertiajs/react'
+import { Ref } from 'react'
 
 import { track } from '../../exhibits/fathom'
 import { count, milliseconds } from '../../exhibits/format'
 import { Life, Server } from '../types'
 
-type Props = { server: Server; life: Life | null; isLifeMissing: boolean }
+type Props = { ref: Ref<HTMLElement>; server: Server; life: Life | null; isLifeMissing: boolean; isBooting: boolean; onBoot: () => void }
 
 function bornAt(life: Life) {
     const born = new Date(life.bornAt)
@@ -20,18 +20,37 @@ function share(server: Server, life: Life) {
     return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`
 }
 
-/** The server's birth certificate: its number, how long it lived, and what the host recorded. */
-export function Certificate({ server, life, isLifeMissing }: Props) {
-    return (
-        <section className="certificate surface-blossom">
-            <span className="eyebrow">Certificate of birth and death</span>
-            <h1>Server #{count(server.number)}</h1>
+/**
+ * The server's birth certificate: its number, how long it lived, and what the host recorded. Every
+ * fact has its row from the start, so the certificate keeps its size while the host is asked, and
+ * when another server takes its place.
+ */
+export function Certificate({ ref, server, life, isLifeMissing, isBooting, onBoot }: Props) {
+    // Not a string, so the value that arrives is a new node rather than text that changed under the same one.
+    const unknown = <span>{isLifeMissing ? 'No record' : '…'}</span>
+    const facts = [
+        { name: 'Born', value: life ? bornAt(life) : unknown },
+        { name: 'Process', value: `pid ${server.pid}` },
+        { name: 'Most memory held', value: life ? (life.peakKilobytes === null ? 'Not reported' : `${(life.peakKilobytes / 1024).toFixed(1)} MB`) : unknown },
+        { name: 'Ended', value: life ? (life.exitCode === 0 ? 'Stopped, exit code 0' : 'Stopped by a signal') : unknown },
+        { name: 'Waited its turn', value: life ? (life.queued > 1000 ? `${milliseconds(life.queued)} ms` : 'No') : unknown },
+    ]
 
-            <p className="lived">
+    return (
+        <section ref={ref} className="certificate surface-blossom">
+            <span className="eyebrow">Certificate of birth and death</span>
+            <h1 data-roll="0">Server #{count(server.number)}</h1>
+
+            <p className="lived" data-roll="1">
                 {life ? (
                     <>
                         Lived <strong>{milliseconds(life.exited)} ms</strong>.
                     </>
+                ) : !isLifeMissing ? (
+                    // Its own nodes, so the line that replaces it is new rather than text that moved.
+                    <span>
+                        Lived <strong>…</strong>.
+                    </span>
                 ) : (
                     <>
                         Answered you after <strong>{milliseconds(server.asked)} ms</strong>.
@@ -41,52 +60,37 @@ export function Certificate({ server, life, isLifeMissing }: Props) {
                 Served one person: you.
             </p>
 
-            {life && (
-                <dl>
-                    <div>
-                        <dt>Born</dt>
-                        <dd>{bornAt(life)}</dd>
+            <dl>
+                {facts.map((fact) => (
+                    <div key={fact.name}>
+                        <dt>{fact.name}</dt>
+                        <dd data-roll="2">{fact.value}</dd>
                     </div>
-                    <div>
-                        <dt>Process</dt>
-                        <dd>pid {life.pid}</dd>
-                    </div>
-                    {life.peakKilobytes !== null && (
-                        <div>
-                            <dt>Most memory held</dt>
-                            <dd>{(life.peakKilobytes / 1024).toFixed(1)} MB</dd>
-                        </div>
-                    )}
-                    <div>
-                        <dt>Ended</dt>
-                        <dd>{life.exitCode === 0 ? 'Stopped, exit code 0' : 'Stopped by a signal'}</dd>
-                    </div>
-                    {life.queued > 1000 && (
-                        <div>
-                            <dt>Waited its turn</dt>
-                            <dd>{milliseconds(life.queued)} ms</dd>
-                        </div>
-                    )}
-                </dl>
-            )}
-
-            {!life && <p className="note">{isLifeMissing ? 'The host has no record of how it ended.' : 'Asking the host how it ended…'}</p>}
+                ))}
+            </dl>
 
             <div className="actions">
                 <button
                     className="primary"
+                    aria-busy={isBooting}
                     onClick={() => {
+                        if (isBooting) return
+
                         track('Boot another server')
-                        router.reload()
+                        onBoot()
                     }}
                 >
                     Boot another
                 </button>
-                {life && (
-                    <a className="secondary" href={share(server, life)} onClick={() => track('Post a server')} target="_blank" rel="noreferrer">
-                        Post yours
-                    </a>
-                )}
+                <a
+                    className={life ? 'secondary' : 'secondary is-waiting'}
+                    href={life ? share(server, life) : undefined}
+                    onClick={() => track('Post a server')}
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    Post yours
+                </a>
             </div>
         </section>
     )

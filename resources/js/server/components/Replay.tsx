@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { count, milliseconds } from '../../exhibits/format'
 import { Life, Server } from '../types'
 
-type Props = { server: Server; life: Life }
+type Props = { server: Server; life: Life | null }
 
 /** A phase gets its name on the track when it is at least this share of the life. */
 const NAMED_FROM = 0.2
@@ -41,19 +41,20 @@ function useReplay(duration: number, slowdown: number) {
     return { at, isOver: at >= duration, replay: () => setRun(run + 1) }
 }
 
-function moments(server: Server, life: Life) {
+/** The moments of a life, each with its time once the host has said it. A server that didn't time its routes has no such moment. */
+function moments(server: Server, life: Life | null) {
     const seen = [
         { at: 0, label: 'The host asked for a new server', by: 'host' },
-        { at: life.spawned, label: 'The process existed', by: 'host' },
+        { at: life?.spawned ?? null, label: 'The process existed', by: 'host' },
         { at: server.started, label: 'Its main() began', by: 'server' },
         { at: server.routed, label: 'Config loaded, routes registered', by: 'server' },
-        { at: life.listening, label: 'Listening on its own port', by: 'host' },
+        { at: life?.listening ?? null, label: 'Listening on its own port', by: 'host' },
         { at: server.asked, label: 'Your request reached its handler', by: 'server' },
-        { at: life.answered, label: 'This page was back at the host', by: 'host' },
-        { at: life.exited, label: 'Told to stop, and gone', by: 'host' },
+        { at: life?.answered ?? null, label: 'This page was back at the host', by: 'host' },
+        { at: life?.exited ?? null, label: 'Told to stop, and gone', by: 'host' },
     ]
 
-    return seen.filter((moment): moment is { at: number; label: string; by: string } => moment.at !== null)
+    return seen.filter((moment) => moment.at !== null || moment.by === 'host')
 }
 
 function phases(life: Life) {
@@ -65,31 +66,41 @@ function phases(life: Life) {
     ]
 }
 
-/** The server's whole life, played back slowly enough to watch. */
+/**
+ * The server's whole life, played back slowly enough to watch. It has its whole shape before the
+ * host has said how the server lived, so nothing below it moves when the life arrives.
+ */
 export function Replay({ server, life }: Props) {
-    const slowdown = slowdownFor(life)
-    const { at, isOver, replay } = useReplay(life.exited, slowdown)
+    const slowdown = life ? slowdownFor(life) : null
+    const { at, isOver, replay } = useReplay(life?.exited ?? 0, slowdown ?? SLOWDOWNS[0])
+    const isPlayed = life !== null && isOver
 
     return (
         <section className="replay">
             <header>
-                <h2>Its whole life, {count(slowdown)} times slower</h2>
+                {/* The longest heading holds its place, so the shorter one doesn't wrap differently. */}
+                <h2 className="holds">
+                    <span>{slowdown ? `Its whole life, ${count(slowdown)} times slower` : 'Its whole life, slowed down'}</span>
+                    <span aria-hidden="true">Its whole life, {count(SLOWDOWNS[0])} times slower</span>
+                </h2>
                 <output className="clock">{(at / 1000).toFixed(3)} ms</output>
             </header>
 
+            {/* Empty until the host has said how long each phase took: phases that arrive don't move anything. */}
             <div className="track" aria-hidden="true">
-                {phases(life).map((phase) => (
-                    <span key={phase.name} className="phase" style={{ flexGrow: phase.length }}>
-                        {phase.length / life.exited > NAMED_FROM && <i>{phase.name}</i>}
-                    </span>
-                ))}
-                <span className="played" style={{ width: `${(at / life.exited) * 100}%` }} />
+                {life &&
+                    phases(life).map((phase) => (
+                        <span key={phase.name} className="phase" style={{ flexGrow: phase.length }}>
+                            {phase.length / life.exited > NAMED_FROM && <i>{phase.name}</i>}
+                        </span>
+                    ))}
+                {life && <span className="played" style={{ width: `${(at / life.exited) * 100}%` }} />}
             </div>
 
             <ol className="moments">
                 {moments(server, life).map((moment) => (
-                    <li key={moment.label} className={at >= moment.at ? `is-past by-${moment.by}` : `by-${moment.by}`}>
-                        <time>{milliseconds(moment.at)} ms</time>
+                    <li key={moment.label} className={life && moment.at !== null && at >= moment.at ? `is-past by-${moment.by}` : `by-${moment.by}`}>
+                        <time>{moment.at === null ? '…' : `${milliseconds(moment.at)} ms`}</time>
                         <span>{moment.label}</span>
                     </li>
                 ))}
@@ -100,11 +111,10 @@ export function Replay({ server, life }: Props) {
                 started it.
             </p>
 
-            {isOver && (
-                <button className="secondary" onClick={replay}>
-                    Watch again
-                </button>
-            )}
+            {/* Always in its place, and shown once there's a replay to watch again. */}
+            <button className={isPlayed ? 'secondary' : 'secondary is-waiting'} onClick={replay} disabled={!isPlayed}>
+                Watch again
+            </button>
         </section>
     )
 }
