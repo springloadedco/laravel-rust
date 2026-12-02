@@ -10,7 +10,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use chess::{BLACK, Event as Searching, Iteration, Limits, Move, Position, Status, mate_in, search};
-use laravel::head::{self, Head};
+use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::Request;
 use laravel::http::sse::{Event, EventStream};
 use laravel::inertia::{self, Page, props};
@@ -54,9 +54,10 @@ pub async fn show() -> Page {
         Head::new()
             .exact_title("Chess · Laravel Rust")
             .og_title("Chess: play the server, watch it think")
-            .description("Play chess against Laravel Rust and watch it search millions of positions a move, beside what the same engine in PHP would have seen in the same second.")
+            .description("Play chess against Laravel Rust and watch it search millions of positions a move, beside how far the same engine in PHP gets in the same second.")
             .canonical()
-            .meta("og:url", laravel::url::to("/chess")),
+            .meta("og:url", laravel::url::to("/chess"))
+            .og_image(OgImage::new("/chess.png?v=1").mime(ImageType::Png).size(2400, 1260).alt("Chess on Laravel Rust: a board after 1.e4 d5, and how many positions Rust and PHP searched for that reply in the same second")),
     );
 
     let mut start = Position::start();
