@@ -1,14 +1,22 @@
-import { Link } from '@inertiajs/react'
 import { CSSProperties } from 'react'
 
 import { Credit } from '../../game/components/Credit'
 import { Result, Stats, TEAMS } from '../league'
 import { LeagueStats } from './LeagueStats'
+import { LeagueTable } from './LeagueTable'
 
-type Props = { result: Result; stats: Stats | null; ping: number; mySeat: number | null; secondsLeft: number }
+type Props = {
+    result: Result
+    stats: Stats | null
+    ping: number
+    mySeat: number | null
+    myName: string
+    secondsLeft: number
+    onLeave: () => void
+}
 
-/** How the match went and who scored, until the next match starts. */
-export function ResultCard({ result, stats, ping, mySeat, secondsLeft }: Props) {
+/** How the match went, who scored, and the league table, until the next match starts. */
+export function ResultCard({ result, stats, ping, mySeat, myName, secondsLeft, onLeave }: Props) {
     const { score, winner, seats } = result
     const high = Math.max(score[0], score[1])
     const low = Math.min(score[0], score[1])
@@ -48,12 +56,18 @@ export function ResultCard({ result, stats, ping, mySeat, secondsLeft }: Props) 
                     ))}
                 </div>
 
-                <p className="next">Next match in {Math.ceil(secondsLeft)}</p>
+                <div className="next-row">
+                    <p className="next">Next match in {Math.ceil(secondsLeft)}</p>
+                    <button className="secondary" onClick={onLeave}>
+                        Leave
+                    </button>
+                </div>
+
+                <h3 className="league-heading">League table</h3>
+                <LeagueTable leaders={stats?.leaders ?? []} limit={5} myName={myName} />
 
                 <LeagueStats stats={stats} ping={ping} />
-                <Credit>
-                    <Link href="/">More exhibits</Link>
-                </Credit>
+                <Credit />
             </div>
         </section>
     )

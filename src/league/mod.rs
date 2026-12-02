@@ -46,6 +46,8 @@ enum Command {
     Open { viewer: u32, outbox: mpsc::Sender<Message> },
     Close { viewer: u32 },
     Join { viewer: u32, name: String, account: String, team: Option<usize> },
+    /// Gives the viewer's seat back to a bot, and leaves it watching.
+    Leave { viewer: u32 },
     Drive { viewer: u32, sequence: u16, input: Input },
 }
 
@@ -249,6 +251,14 @@ impl Server {
                 self.hand_to_bot(room, seat);
             }
             Command::Join { viewer, name, account, team } => self.join(viewer, name, account, team),
+            Command::Leave { viewer: id } => {
+                let Some(viewer) = self.viewers.get_mut(&id) else { return };
+                let Some(seat) = viewer.seat.take() else { return };
+                let room = viewer.room;
+                (viewer.sequence, viewer.age) = (0, NO_INPUT);
+                self.hand_to_bot(room, seat);
+                self.greet(id);
+            }
             Command::Drive { viewer, sequence, input } => {
                 let Some(viewer) = self.viewers.get_mut(&viewer) else { return };
                 let Some((seat, room)) = viewer.seat.zip(self.rooms.get_mut(&viewer.room)) else { return };
@@ -504,10 +514,14 @@ impl Server {
     fn stats(&self, tick: Duration, slowest: Duration, over: Duration) -> Value {
         let people = self.viewers.values().filter(|viewer| viewer.seat.is_some()).count();
 
-        let mut scorers: Vec<&Account> = self.accounts.values().filter(|account| account.goals + account.assists > 0).collect();
+        let mut scorers: Vec<&Account> =
+            self.accounts.values().filter(|account| account.goals + account.assists + account.wins > 0).collect();
         scorers.sort_by_key(|account| std::cmp::Reverse((account.goals, account.assists, account.wins)));
-        let leaders: Vec<Value> =
-            scorers.iter().take(10).map(|account| json!([account.name, account.goals, account.assists])).collect();
+        let leaders: Vec<Value> = scorers
+            .iter()
+            .take(10)
+            .map(|account| json!([account.name, account.goals, account.assists, account.wins]))
+            .collect();
 
         json!({
             "t": "stats",
@@ -630,6 +644,7 @@ async fn play(socket: WebSocket) {
                         let team = fields.team.map(usize::from).filter(|team| *team < 2);
                         Command::Join { viewer, name, account: account(fields.key), team }
                     }
+                    ("leave", _, _) => Command::Leave { viewer },
                     ("ping", _, Some(at)) => {
                         let _ = outbox.try_send(Message::Text(json!({ "t": "pong", "at": at }).to_string().into()));
                         continue;

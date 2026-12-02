@@ -7,6 +7,7 @@ import { track } from '../exhibits/fathom'
 import { isSoundMuted, setSoundMuted } from '../game/sound'
 import { store, stored } from '../game/storage'
 import { JoinCard } from '../league/components/JoinCard'
+import { LeagueTable } from '../league/components/LeagueTable'
 import { ResultCard } from '../league/components/ResultCard'
 import { Scoreboard } from '../league/components/Scoreboard'
 import { Goal, Stats, TEAMS } from '../league/league'
@@ -23,7 +24,7 @@ function goalDetails({ scorer, assist, isMine, speed }: Goal) {
 
 export default function LeaguePage({ maxName, summary }: Props) {
     const canvas = useRef<HTMLCanvasElement>(null)
-    const { hud, join, setIsBoosting } = useLeague(canvas)
+    const { hud, join, leave, setIsBoosting } = useLeague(canvas)
     const [name, setName] = useState(() => stored('name') ?? '')
     const [isMuted, setIsMuted] = useState(isSoundMuted)
     const [isTouch] = useState(() => matchMedia('(pointer: coarse)').matches)
@@ -37,6 +38,14 @@ export default function LeaguePage({ maxName, summary }: Props) {
     useEffect(() => {
         if (result) track('Finish Crate League match')
     }, [result])
+
+    // Esc leaves the match, back to the card to pick a team or go to another exhibit.
+    useEffect(() => {
+        if (!isPlaying) return
+        const onKey = (event: KeyboardEvent) => event.key === 'Escape' && leave()
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [isPlaying])
 
     const play = (chosen: string, team: number | null) => {
         track('Join Crate League')
@@ -84,6 +93,19 @@ export default function LeaguePage({ maxName, summary }: Props) {
                         </p>
                     )}
 
+                    {isPlaying && !result && (
+                        <>
+                            <button className="leave" onClick={leave}>
+                                ← Leave
+                                {!isTouch && <small>Esc</small>}
+                            </button>
+                            <aside className="side-board">
+                                <h3>League table</h3>
+                                <LeagueTable leaders={stats?.leaders ?? []} limit={3} myName={name} />
+                            </aside>
+                        </>
+                    )}
+
                     <button className="sound" onClick={toggleSound} aria-pressed={!isMuted}>
                         {isMuted ? 'Sound off' : 'Sound on'}
                     </button>
@@ -128,7 +150,15 @@ export default function LeaguePage({ maxName, summary }: Props) {
                     )}
 
                     {result && (
-                        <ResultCard result={result} stats={stats} ping={hud.ping} mySeat={hud.me} secondsLeft={hud.phaseSeconds} />
+                        <ResultCard
+                            result={result}
+                            stats={stats}
+                            ping={hud.ping}
+                            mySeat={hud.me}
+                            myName={name}
+                            secondsLeft={hud.phaseSeconds}
+                            onLeave={leave}
+                        />
                     )}
                 </div>
             )}

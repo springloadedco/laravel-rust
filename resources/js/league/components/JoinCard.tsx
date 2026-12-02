@@ -4,6 +4,7 @@ import { CSSProperties, FormEvent, useState } from 'react'
 import { Credit } from '../../game/components/Credit'
 import { Stats, TEAMS } from '../league'
 import { LeagueStats } from './LeagueStats'
+import { LeagueTable } from './LeagueTable'
 
 type Props = {
     defaultName: string
@@ -27,9 +28,29 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
     return (
         <section className="card join">
             <header className="card-head surface-slate-gray">
-                <p className="eyebrow">Laravel Rust</p>
+                <Link href="/" className="eyebrow back">
+                    ← All exhibits
+                </Link>
                 <h1>Crate League</h1>
                 <p className="tagline">Car soccer, three a side. PHP against Rust.</p>
+                {stats && (
+                    <div className="team-tally">
+                        <dl>
+                            {TEAMS.map((team, index) => (
+                                <div key={team.name} className="surface-white" style={{ '--team': team.color } as CSSProperties}>
+                                    <dt>{team.name}</dt>
+                                    <dd>
+                                        <strong>{stats.wins[index].toLocaleString()}</strong> {stats.wins[index] === 1 ? 'win' : 'wins'}
+                                    </dd>
+                                    <dd>
+                                        {stats.goals[index].toLocaleString()} {stats.goals[index] === 1 ? 'goal' : 'goals'}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                        <p>{stats.played.toLocaleString()} {stats.played === 1 ? 'match' : 'matches'} played</p>
+                    </div>
+                )}
             </header>
 
             <div className="card-body">
@@ -56,12 +77,6 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
                             onClick={() => onJoin(trimmed, index)}
                         >
                             Play for {team.name}
-                            {stats && (
-                                <small>
-                                    {stats.wins[index].toLocaleString()} {stats.wins[index] === 1 ? 'win' : 'wins'} ·{' '}
-                                    {stats.goals[index].toLocaleString()} {stats.goals[index] === 1 ? 'goal' : 'goals'}
-                                </small>
-                            )}
                         </button>
                     ))}
                 </div>
@@ -74,14 +89,15 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
                 </ul>
                 <p className="controls-help">
                     {isTouch
-                        ? 'Drag anywhere to drive. Hold Boost to go faster.'
-                        : 'Drive with WASD or the arrow keys, or hold the mouse button. Hold Space to boost.'}
+                        ? 'Drag anywhere to drive. Hold Boost to go faster. Leave whenever you like.'
+                        : 'Drive with WASD or the arrow keys, or hold the mouse button. Hold Space to boost, and press Esc to leave.'}
                 </p>
 
+                <h3 className="league-heading">League table</h3>
+                <LeagueTable leaders={stats?.leaders ?? []} limit={5} myName={defaultName} />
+
                 <LeagueStats stats={stats} />
-                <Credit>
-                    <Link href="/">More exhibits</Link>
-                </Credit>
+                <Credit />
             </div>
         </section>
     )

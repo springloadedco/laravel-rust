@@ -22,6 +22,8 @@ export const TEAMS = [
 
 export type Seat = { name: string; isBot: boolean; goals: number; assists: number }
 
+export type Leader = [name: string, goals: number, assists: number, wins: number]
+
 export type Stats = {
     people: number
     bots: number
@@ -30,7 +32,8 @@ export type Stats = {
     goals: [number, number]
     wins: [number, number]
     played: number
-    leaders: [name: string, goals: number, assists: number][]
+    /** Everyone's goals, assists and wins across every match they played, most goals first. */
+    leaders: Leader[]
     tickMicros: number
     slowestTickMicros: number
     messagesPerSecond: number
@@ -180,6 +183,16 @@ export class League {
         this.send({ t: 'join', name, key: this.key, team })
     }
 
+    /** Gives the seat back to a bot and goes back to watching, without taking it again after a reconnect. */
+    leave() {
+        this.name = null
+        this.team = null
+        this.me = null
+        this.wanted = IDLE
+        this.send({ t: 'leave' })
+        this.onChange()
+    }
+
     /** Lets go of the controls at once, for when the page is hidden and its frames stop. */
     letGo() {
         this.wanted = IDLE
@@ -321,7 +334,8 @@ export class League {
         const [acked, age, seat] = [bytes[1] | (bytes[2] << 8), bytes[3], bytes[4]]
         const before = this.current.length ? this.shown() : null
         if (!sim.load(bytes.subarray(5))) return
-        this.me = seat === 0xff ? null : seat
+        // A snapshot sent before the server heard that the viewer left still has its seat...
+        this.me = seat === 0xff || this.name === null ? null : seat
 
         if (this.me !== null) {
             // The server has run `age` ticks since the input numbered `acked`. Every tick after those is still to come...

@@ -51,6 +51,8 @@ The WebAssembly module is committed at `resources/js/sand/sim.wasm`, and `npm ru
 
 The rules live in their own crate, `sim`, which does no I/O and never allocates. The server links it and steps every match with it. The page loads the same crate as a 37 KB WebAssembly module and runs the match itself, from each snapshot forward through the inputs the server hasn't seen yet. So your car answers on the next frame, the ball you hit moves at once, and the server still decides everything.
 
+Leave (Esc on a keyboard) hands your seat to a bot at once and takes you back to the card that picks a team, which links back to the gallery. Beside both teams' wins and goals, the league table ranks everyone by the goals, assists and wins they've ever had. Like Crab Tag's points, they belong to the key the browser keeps, show under the name it last played with, and are kept with the running totals.
+
 - The rules and their tests: `sim/src/lib.rs`. What the page calls: `sim/src/wasm.rs`
 - The matches, the WebSocket, and the snapshot format: `src/league/mod.rs`. The bots: `src/league/bots.rs`
 - The page: `resources/js/pages/League.tsx`, `resources/js/league/components`

@@ -58,6 +58,7 @@ export function useLeague(canvas: RefObject<HTMLCanvasElement | null>) {
             unlockSound()
             league.current?.join(name, team)
         },
+        leave: () => league.current?.leave(),
         setIsBoosting: (isBoosting: boolean) => {
             if (controls.current) controls.current.isBoostHeld = isBoosting
         },

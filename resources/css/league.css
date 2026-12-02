@@ -148,10 +148,7 @@
 }
 
 .game .team {
-    display: grid;
-    justify-items: center;
-    gap: 1px;
-    padding: 9px 12px 10px;
+    padding: 13px 12px 14px;
     border: 0;
     border-radius: 999px;
     background: var(--team);
@@ -163,11 +160,6 @@
 
 .game .team:hover {
     opacity: 0.85;
-}
-
-.game .team small {
-    font-size: 12px;
-    font-weight: 500;
 }
 
 .game .team:disabled {
@@ -201,6 +193,214 @@
     color: var(--ink-soft);
 }
 
+/* The way out of a match, top left, across from the sound button. */
+.leave {
+    position: absolute;
+    top: var(--top);
+    left: var(--left);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 14px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 700;
+    transition:
+        background-color var(--duration-state) ease-out,
+        color var(--duration-state) ease-out;
+}
+
+.leave:hover {
+    background: var(--ink);
+    color: var(--surface);
+}
+
+.leave small {
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.7;
+}
+
+/* The card's way back to the gallery, where the eyebrow sits. */
+.card-head .back {
+    align-self: flex-start;
+    text-decoration: none;
+}
+
+.card-head .back:hover {
+    text-decoration: underline;
+}
+
+/* Both teams' wins and goals across every match, in the block that names the game. */
+.team-tally {
+    margin-top: 20px;
+    font-size: 14px;
+}
+
+.team-tally dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.team-tally dl > div {
+    display: grid;
+    gap: 2px;
+    padding: 10px 14px 12px;
+}
+
+.team-tally dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+}
+
+.team-tally dt::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--team);
+}
+
+.team-tally strong {
+    font-size: 28px;
+    font-weight: 900;
+    line-height: 1.1;
+}
+
+.team-tally dd:last-child {
+    color: var(--ink-soft);
+}
+
+.team-tally p {
+    margin-top: 10px;
+    color: var(--ink-soft);
+}
+
+/* The league table: everyone's goals, assists and wins, most goals first. */
+.game .league-heading {
+    margin-top: 22px;
+    margin-bottom: 4px;
+    font-size: 15px;
+    font-weight: 900;
+}
+
+.league-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    table-layout: fixed;
+}
+
+.league-table th {
+    padding: 4px 0 6px;
+    border-bottom: 1px solid var(--ink);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-align: right;
+}
+
+.league-table td {
+    padding: 5px 0;
+    border-bottom: 1px solid var(--rule);
+    text-align: right;
+    font-weight: 700;
+}
+
+.league-table :is(th, td):first-child {
+    width: 2ch;
+    text-align: left;
+    color: var(--ink-soft);
+    font-weight: 500;
+}
+
+.league-table :is(th, td):nth-child(2) {
+    padding-left: 8px;
+    text-align: left;
+    font-weight: 500;
+}
+
+.league-table :is(th, td):nth-child(n + 3) {
+    width: 4.5em;
+}
+
+.league-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.league-name {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.league-table .is-me .league-name {
+    width: fit-content;
+    max-width: 100%;
+    background-image: linear-gradient(to top, var(--highlight));
+    font-weight: 700;
+}
+
+.league-empty {
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--ink-soft);
+}
+
+.side-board .league-table {
+    font-size: 13px;
+}
+
+.side-board .league-table :is(th, td):nth-child(n + 3) {
+    width: 3.4em;
+}
+
+.game .side-board {
+    width: 260px;
+}
+
+/* At full time: when the next match starts, and the way out. */
+.next-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.next-row .next {
+    margin-top: 0;
+}
+
+.game .secondary {
+    height: 40px;
+    padding: 0 20px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: transparent;
+    font-size: 15px;
+    font-weight: 700;
+    transition:
+        background-color var(--duration-state) ease-out,
+        color var(--duration-state) ease-out;
+}
+
+.game .secondary:hover {
+    background: var(--ink);
+    color: var(--surface);
+}
+
+/* A card has the page to itself, so the match's score waits behind it. */
+.has-card .scoreboard {
+    display: none;
+}
+
 /* Phones held upright: the scoreboard takes the top, so the sound button goes under it. */
 @media (max-width: 560px) {
     .scoreboard {
@@ -211,11 +411,36 @@
     .game .sound {
         top: calc(var(--top) + 56px);
     }
+
+    /* Under the pills, which sit under the scoreboard. */
+    .role,
+    .connection {
+        top: calc(var(--top) + 104px);
+    }
+
+    .team-tally {
+        margin-top: 14px;
+    }
+
+    .team-tally dl > div {
+        padding: 8px 12px 10px;
+    }
+
+    .team-tally strong {
+        font-size: 22px;
+    }
+
+    .leave {
+        top: calc(var(--top) + 56px);
+        padding: 7px 12px;
+        font-size: 12px;
+    }
 }
 
 @media (max-height: 480px) {
-    .has-card .scoreboard {
-        display: none;
+    /* The card scrolls, so the game's name stays at the top of its block rather than at the foot. */
+    .card-head .eyebrow {
+        margin-bottom: 0;
     }
 
     .goal {
