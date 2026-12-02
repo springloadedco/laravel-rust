@@ -50,6 +50,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>) {
             unlockSound()
             game.current?.join(name)
         },
+        leave: () => game.current?.leave(),
         dash: () => game.current?.startDash(),
     }
 }

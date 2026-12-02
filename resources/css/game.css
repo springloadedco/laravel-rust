@@ -282,6 +282,11 @@ body {
     color: var(--ink-soft);
 }
 
+/* While playing, the Leave pill takes the top left, so the feed starts under it. */
+.leave ~ .feed {
+    top: calc(var(--top) + 44px);
+}
+
 .feed li {
     box-sizing: border-box;
     max-width: 100%;
@@ -318,6 +323,77 @@ body {
 
 .sound:hover {
     color: var(--ink);
+}
+
+/* The way out of a match, top left, across from the sound button. */
+.leave {
+    position: absolute;
+    top: var(--top);
+    left: var(--left);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 14px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 700;
+    transition:
+        background-color var(--duration-state) ease-out,
+        color var(--duration-state) ease-out;
+}
+
+.leave:hover {
+    background: var(--ink);
+    color: var(--surface);
+}
+
+.leave small {
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.7;
+}
+
+/* The card's way back to the gallery, where the eyebrow sits. */
+.card-head .back {
+    align-self: flex-start;
+    text-decoration: none;
+}
+
+.card-head .back:hover {
+    text-decoration: underline;
+}
+
+/* On the result card: when the next one starts, and the way out. */
+.next-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.next-row .next {
+    margin-top: 0;
+}
+
+.game .secondary {
+    height: 40px;
+    padding: 0 20px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: transparent;
+    font-size: 15px;
+    font-weight: 700;
+    transition:
+        background-color var(--duration-state) ease-out,
+        color var(--duration-state) ease-out;
+}
+
+.game .secondary:hover {
+    background: var(--ink);
+    color: var(--surface);
 }
 
 .side-board {
@@ -696,6 +772,10 @@ body {
         font-size: 12px;
     }
 
+    .leave ~ .feed {
+        top: calc(var(--top) + 146px);
+    }
+
     /* A card takes the whole of a phone's screen, so what would sit half under it steps aside. */
     .feed li:nth-last-child(n + 4),
     .has-card :is(.feed, .round-bar, .scoreboard, .sound) {
@@ -725,11 +805,37 @@ body {
     }
 }
 
+/* Phones held upright: the round bar takes the top, so the pills go under it, as in Crate League. */
+@media (max-width: 560px) {
+    .game .sound,
+    .leave {
+        top: calc(var(--top) + 74px);
+    }
+
+    .leave {
+        padding: 7px 12px;
+        font-size: 12px;
+    }
+
+    .role,
+    .connection {
+        top: calc(var(--top) + 122px);
+    }
+
+    .leave ~ .feed {
+        top: calc(var(--top) + 204px);
+    }
+}
+
 /* Phones on their side: little height, so the cards tighten and the feed moves back up. */
 @media (max-height: 480px) {
     .feed {
         top: var(--top);
         max-width: 26vw;
+    }
+
+    .leave ~ .feed {
+        top: calc(var(--top) + 44px);
     }
 
     .role,

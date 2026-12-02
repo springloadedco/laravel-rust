@@ -25,7 +25,9 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
     return (
         <section className="card join">
             <header className="card-head surface-energy">
-                <p className="eyebrow">Laravel Rust</p>
+                <Link href="/" className="eyebrow back">
+                    ← All exhibits
+                </Link>
                 <h1>Crab Tag</h1>
                 <p className="tagline">The crabs are loose. Don't get pinched.</p>
             </header>
@@ -56,14 +58,12 @@ export function JoinCard({ defaultName, maxLength, isFull, isTouch, stats, onJoi
                 </ul>
                 <p className="controls-help">
                     {isTouch
-                        ? 'Drag anywhere to move. Tap Dash for a burst of speed.'
-                        : 'Move with WASD or the arrow keys, or hold the mouse button. Space dashes.'}
+                        ? 'Drag anywhere to move. Tap Dash for a burst of speed. Leave whenever you like.'
+                        : 'Move with WASD or the arrow keys, or hold the mouse button. Space dashes, and Esc leaves.'}
                 </p>
 
                 <ServerStats stats={stats} />
-                <Credit>
-                    <Link href="/">More exhibits</Link>
-                </Credit>
+                <Credit />
             </div>
         </section>
     )

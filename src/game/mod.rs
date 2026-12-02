@@ -49,6 +49,8 @@ enum Command {
     Open { viewer: u32, outbox: mpsc::Sender<Message> },
     Close { viewer: u32 },
     Join { viewer: u32, name: String, account: String },
+    /// Takes the viewer's player out of the round, for a bot to fill, and leaves it watching.
+    Leave { viewer: u32 },
     Steer { viewer: u32, x: f32, y: f32 },
     Dash { viewer: u32 },
     /// The moment of the game's clock, in seconds, that the viewer's screen shows everyone else at.
@@ -195,6 +197,11 @@ impl Server {
                     None => json!({ "t": "full" }),
                 };
                 viewer.send(Message::Text(reply.to_string().into()));
+            }
+            Command::Leave { viewer } => {
+                if let Some(id) = self.viewers.get_mut(&viewer).and_then(|viewer| viewer.player.take()) {
+                    self.world.leave(id);
+                }
             }
             Command::Steer { viewer, x, y } => {
                 if let Some(id) = self.player_of(viewer) {
@@ -499,6 +506,7 @@ pub async fn connect(ws: WebSocketUpgrade, request: Request) -> laravel::Result<
 #[derive(Debug, PartialEq)]
 enum Input {
     Join { name: String, key: Option<String> },
+    Leave,
     Steer { x: f32, y: f32 },
     Dash,
     /// `seen` is the moment of the game's clock, in milliseconds, that the page shows other players at.
@@ -524,6 +532,7 @@ impl Input {
 
         Some(match fields.t.as_str() {
             "join" => Self::Join { name: fields.name?, key: fields.key },
+            "leave" => Self::Leave,
             "steer" => Self::Steer { x: fields.x?, y: fields.y? },
             "dash" => Self::Dash,
             "ping" => Self::Ping { at: fields.at?, seen: fields.seen },
@@ -583,6 +592,7 @@ async fn play(socket: WebSocket) {
                 let Some(name) = clean_name(&name) else { continue };
                 Command::Join { viewer, name, account: account(key) }
             }
+            Some(Input::Leave) => Command::Leave { viewer },
             Some(Input::Steer { x, y }) => Command::Steer { viewer, x, y },
             Some(Input::Dash) => Command::Dash { viewer },
             Some(Input::Ping { at, seen }) => {
@@ -616,6 +626,7 @@ mod tests {
             Some(Input::Ping { at: 1234.5, seen: Some(98765.5) })
         );
         assert_eq!(Input::parse(r#"{"t":"dash"}"#), Some(Input::Dash));
+        assert_eq!(Input::parse(r#"{"t":"leave"}"#), Some(Input::Leave));
         assert_eq!(Input::parse(r#"{"t":"steer","x":1}"#), None);
     }
 }

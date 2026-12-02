@@ -95,6 +95,8 @@ Each address may change about 10 cells a second, 30 at once, and no more sand an
 
 ## Crab Tag
 
+Leave (Esc on a keyboard) takes your player out of the round, a bot takes its place so the arena stays full, and you go back to the card to play again, which links back to the gallery. The points you already banked stay yours; a round you leave before it ends earns none.
+
 - The rules, with no I/O, and their tests: `src/game/sim.rs`. The bots: `src/game/bots.rs`
 - The game loop, the WebSocket, and the snapshot format: `src/game/mod.rs`
 - The page and its HUD: `resources/js/pages/Game.tsx`, `resources/js/game/components`

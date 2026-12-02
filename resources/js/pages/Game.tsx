@@ -16,7 +16,7 @@ type Props = { maxName: number; summary: Stats | null }
 
 export default function GamePage({ maxName, summary }: Props) {
     const canvas = useRef<HTMLCanvasElement>(null)
-    const { hud, join, dash } = useGame(canvas)
+    const { hud, join, leave, dash } = useGame(canvas)
     const [name, setName] = useState(() => stored('name') ?? '')
     const [isMuted, setIsMuted] = useState(isSoundMuted)
     const [isTouch] = useState(() => matchMedia('(pointer: coarse)').matches)
@@ -30,6 +30,14 @@ export default function GamePage({ maxName, summary }: Props) {
     useEffect(() => {
         if (result) track('Finish Crab Tag round')
     }, [result])
+
+    // Esc leaves the round, back to the card to play again or go to another exhibit.
+    useEffect(() => {
+        if (!isPlaying) return
+        const onKey = (event: KeyboardEvent) => event.key === 'Escape' && leave()
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [isPlaying])
 
     const play = (chosen: string) => {
         track('Join Crab Tag')
@@ -71,6 +79,13 @@ export default function GamePage({ maxName, summary }: Props) {
                             {isPlaying && hud.isCrab ? "You're a crab this round. You hatch in" : 'The crabs hatch in'}
                             <strong>{Math.ceil(hud.hatchesIn)}</strong>
                         </p>
+                    )}
+
+                    {isPlaying && !result && (
+                        <button className="leave" onClick={leave}>
+                            ← Leave
+                            {!isTouch && <small>Esc</small>}
+                        </button>
                     )}
 
                     <ul className="feed">
@@ -136,6 +151,7 @@ export default function GamePage({ maxName, summary }: Props) {
                             ping={hud.ping}
                             myName={name}
                             secondsLeft={hud.secondsLeft}
+                            onLeave={leave}
                         />
                     )}
                 </div>

@@ -11,10 +11,11 @@ type Props = {
     ping: number
     myName: string
     secondsLeft: number
+    onLeave: () => void
 }
 
 /** How the round went, what the viewer earned, and who leads, until the next round starts. */
-export function ResultCard({ result, gain, stats, ping, myName, secondsLeft }: Props) {
+export function ResultCard({ result, gain, stats, ping, myName, secondsLeft, onLeave }: Props) {
     const others = result.survivorCount - result.survivors.length
     const share = new URLSearchParams({
         text: `I'm on ${gain?.points.toLocaleString() ?? 0} points in Crab Tag, a multiplayer game that runs in one Laravel Rust process.`,
@@ -60,7 +61,12 @@ export function ResultCard({ result, gain, stats, ping, myName, secondsLeft }: P
                     </div>
                 </div>
 
-                <p className="next">Next round in {Math.ceil(secondsLeft)}</p>
+                <div className="next-row">
+                    <p className="next">Next round in {Math.ceil(secondsLeft)}</p>
+                    <button className="secondary" onClick={onLeave}>
+                        Leave
+                    </button>
+                </div>
 
                 <ServerStats stats={stats} ping={ping} />
                 <Credit>

@@ -135,6 +135,17 @@ export class Game {
         this.send({ t: 'join', name, key: this.key })
     }
 
+    /** Leaves the round for a bot to fill and goes back to watching, without joining again after a reconnect. */
+    leave() {
+        this.name = null
+        this.me = null
+        this.gain = null
+        this.own.isPlaced = false
+        this.steer = { x: 0, y: 0 }
+        this.send({ t: 'leave' })
+        this.onChange()
+    }
+
     /** Points the viewer's player the way to go, as a vector no longer than 1. */
     setSteer(x: number, y: number) {
         const length = Math.hypot(x, y)
@@ -291,6 +302,11 @@ export class Game {
                 if (this.name) this.join(this.name)
                 break
             case 'you':
+                // A join the server answered after the viewer left is left at once...
+                if (this.name === null) {
+                    this.send({ t: 'leave' })
+                    break
+                }
                 this.me = message.id
                 this.isFull = false
                 this.own.isPlaced = false
