@@ -87,6 +87,8 @@ export default function ChessPage({ placement: first, legal: firstLegal, thinkMi
     /** The deepest search that finished for the server's last move, kept on screen after it moves. */
     const [lastDepth, setLastDepth] = useState<Depth | null>(null)
     const [hasFailed, setHasFailed] = useState(false)
+    /** Until you start a game, the page shows the server playing itself. */
+    const [isWatching, setIsWatching] = useState(true)
     const stream = useRef<EventSource | null>(null)
 
     useEffect(() => () => stream.current?.close(), [])
@@ -146,6 +148,7 @@ export default function ChessPage({ placement: first, legal: firstLegal, thinkMi
     const start = (as: 'w' | 'b') => {
         stream.current?.close()
         track('Start a chess game')
+        setIsWatching(false)
         setSide(as)
         setMoves([])
         setWritten([])
@@ -207,133 +210,137 @@ export default function ChessPage({ placement: first, legal: firstLegal, thinkMi
                 </p>
             </header>
 
-            <div className="chess">
-                <div className="chess-board-column">
-                    <div className="chess-board" role="grid" aria-label="Chess board">
-                        {order.map((i, shown) => {
-                            const piece = board[i]
-                            const isDark = (Math.floor(i / 8) + (i % 8)) % 2 === 1
-                            const classes = [
-                                'square',
-                                isDark ? 'is-dark' : 'is-light',
-                                picked === i && 'is-picked',
-                                targets.includes(i) && (piece ? 'is-target is-take' : 'is-target'),
-                                highlighted.includes(i) && 'is-last',
-                            ]
-                            return (
-                                <button key={i} className={classes.filter(Boolean).join(' ')} onClick={() => click(i)} aria-label={`${nameOf(i)} ${piece || 'empty'}`}>
-                                    {shown >= 56 && <span className="coordinate is-file">{FILES[i % 8]}</span>}
-                                    {shown % 8 === 0 && <span className="coordinate is-rank">{8 - Math.floor(i / 8)}</span>}
-                                    {piece && <span className={piece === piece.toUpperCase() ? 'piece is-white' : 'piece is-black'}>{GLYPHS[piece.toLowerCase()]}</span>}
-                                </button>
-                            )
-                        })}
+            {isWatching ? (
+                <Match onPlay={start} phpShare={phpShare} />
+            ) : (
+                <div className="chess">
+                    <div className="chess-board-column">
+                        <div className="chess-board" role="grid" aria-label="Chess board">
+                            {order.map((i, shown) => {
+                                const piece = board[i]
+                                const isDark = (Math.floor(i / 8) + (i % 8)) % 2 === 1
+                                const classes = [
+                                    'square',
+                                    isDark ? 'is-dark' : 'is-light',
+                                    picked === i && 'is-picked',
+                                    targets.includes(i) && (piece ? 'is-target is-take' : 'is-target'),
+                                    highlighted.includes(i) && 'is-last',
+                                ]
+                                return (
+                                    <button key={i} className={classes.filter(Boolean).join(' ')} onClick={() => click(i)} aria-label={`${nameOf(i)} ${piece || 'empty'}`}>
+                                        {shown >= 56 && <span className="coordinate is-file">{FILES[i % 8]}</span>}
+                                        {shown % 8 === 0 && <span className="coordinate is-rank">{8 - Math.floor(i / 8)}</span>}
+                                        {piece && <span className={piece === piece.toUpperCase() ? 'piece is-white' : 'piece is-black'}>{GLYPHS[piece.toLowerCase()]}</span>}
+                                    </button>
+                                )
+                            })}
+                        </div>
+
+                        <p className="chess-status" aria-live="polite">
+                            {status === 'checkmate'
+                                ? (moves.length % 2 === 0) === (side === 'w')
+                                    ? 'Checkmate. The server wins.'
+                                    : 'Checkmate. You win!'
+                                : isOver
+                                ? ENDINGS[status]
+                                : hasFailed
+                                  ? 'The server didn’t answer. Start a new game to try again.'
+                                  : thinking?.queued
+                                    ? `Waiting for ${thinking.queued} other ${thinking.queued === 1 ? 'game' : 'games'}: the server thinks about one move at a time`
+                                    : thinking
+                                      ? 'The server is thinking…'
+                                      : status === 'check'
+                                        ? 'Check. Your move.'
+                                        : 'Your move.'}
+                        </p>
+
+                        <div className="actions">
+                            <button className={side === 'w' ? 'primary' : 'secondary'} onClick={() => start('w')}>
+                                New game as white
+                            </button>
+                            <button className={side === 'b' ? 'primary' : 'secondary'} onClick={() => start('b')}>
+                                New game as black
+                            </button>
+                        </div>
+
+                        {written.length > 0 && (
+                            <ol className="chess-moves">
+                                {written.map((san, i) => (
+                                    <li key={i}>
+                                        {i % 2 === 0 && <span className="chess-number">{i / 2 + 1}.</span>}
+                                        {san}
+                                    </li>
+                                ))}
+                            </ol>
+                        )}
                     </div>
 
-                    <p className="chess-status" aria-live="polite">
-                        {status === 'checkmate'
-                            ? (moves.length % 2 === 0) === (side === 'w')
-                                ? 'Checkmate. The server wins.'
-                                : 'Checkmate. You win!'
-                            : isOver
-                            ? ENDINGS[status]
-                            : hasFailed
-                              ? 'The server didn’t answer. Start a new game to try again.'
-                              : thinking?.queued
-                                ? `Waiting for ${thinking.queued} other ${thinking.queued === 1 ? 'game' : 'games'}: the server thinks about one move at a time`
-                                : thinking
-                                  ? 'The server is thinking…'
-                                  : status === 'check'
-                                    ? 'Check. Your move.'
-                                    : 'Your move.'}
-                    </p>
+                    <section className="chess-think" aria-label="The search">
+                        <span className="eyebrow">{live ? `Thinking · ${(live.millis / 1000).toFixed(1)} s` : played ? 'Its last move' : 'Same engine, same second'}</span>
 
-                    <div className="actions">
-                        <button className={side === 'w' ? 'primary' : 'secondary'} onClick={() => start('w')}>
-                            New game as white
-                        </button>
-                        <button className={side === 'b' ? 'primary' : 'secondary'} onClick={() => start('b')}>
-                            New game as black
-                        </button>
-                    </div>
+                        <Lane
+                            name="Rust"
+                            detail={`about ${count(Math.round(rustRate / 100_000) / 10)} million positions a second`}
+                            nodes={rustNodes}
+                            depth={rustDepth}
+                            move={live ? (latest?.line[0] ?? null) : (played?.san ?? null)}
+                            share={1}
+                            isRust
+                        />
+                        <Lane
+                            name="PHP 8.4, JIT on"
+                            detail={`about ${count(Math.round(phpRate / 1000))} thousand positions a second`}
+                            nodes={phpNodes}
+                            depth={phpDepth}
+                            move={live ? (live.depths.filter((depth) => depth.nodes <= phpNodes).at(-1)?.line[0] ?? null) : (played?.php.san ?? null)}
+                            share={rustNodes ? phpNodes / rustNodes : phpShare}
+                        />
 
-                    {written.length > 0 && (
-                        <ol className="chess-moves">
-                            {written.map((san, i) => (
-                                <li key={i}>
-                                    {i % 2 === 0 && <span className="chess-number">{i / 2 + 1}.</span>}
-                                    {san}
-                                </li>
-                            ))}
-                        </ol>
-                    )}
+                        {(latest ?? played) && (
+                            <dl className="chess-facts">
+                                {latest && (
+                                    <>
+                                        <div>
+                                            <dt>It expects</dt>
+                                            <dd>{latest.line.join(' ')}</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Score</dt>
+                                            <dd>{scoreText(latest.score)}</dd>
+                                        </div>
+                                    </>
+                                )}
+                                {!live && played && played.php.nodes > 0 && (
+                                    <div>
+                                        <dt>Positions</dt>
+                                        <dd>
+                                            {played.php.millis < thinkMillis
+                                                ? `Both finish this search: Rust in ${millisText(played.millis)}, PHP in about ${millisText(played.php.millis)}`
+                                                : `Rust saw ${(played.nodes / played.php.nodes).toFixed(1)}× as many as PHP would have`}
+                                        </dd>
+                                    </div>
+                                )}
+                                {!live && played && played.depth !== null && played.php.depth !== null && played.depth > played.php.depth && (
+                                    <div>
+                                        <dt>Looking ahead</dt>
+                                        <dd>
+                                            Rust saw {played.depth - played.php.depth} {played.depth - played.php.depth === 1 ? 'move' : 'moves'} further
+                                            {played.php.san && played.php.san !== played.san && `, and PHP would have played ${played.php.san} instead`}
+                                        </dd>
+                                    </div>
+                                )}
+                            </dl>
+                        )}
+
+                        <p className="note">
+                            The PHP lane doesn't run PHP. The engine is written twice, in Rust and in PHP, line for line, and searched to the same depth the
+                            two visit exactly the same positions. PHP 8.4 with its JIT got through {count(phpRate)} a second to Rust's {count(rustRate)},
+                            measured on the same machine, so PHP's lane is that share of the search you're watching, and the deepest search that fits in it.
+                            Both engines are in <a href="https://github.com/springloadedco/laravel-rust/tree/main/chess">the code</a>.
+                        </p>
+                    </section>
                 </div>
-
-                <section className="chess-think" aria-label="The search">
-                    <span className="eyebrow">{live ? `Thinking · ${(live.millis / 1000).toFixed(1)} s` : played ? 'Its last move' : 'Same engine, same second'}</span>
-
-                    <Lane
-                        name="Rust"
-                        detail={`about ${count(Math.round(rustRate / 100_000) / 10)} million positions a second`}
-                        nodes={rustNodes}
-                        depth={rustDepth}
-                        move={live ? (latest?.line[0] ?? null) : (played?.san ?? null)}
-                        share={1}
-                        isRust
-                    />
-                    <Lane
-                        name="PHP 8.4, JIT on"
-                        detail={`about ${count(Math.round(phpRate / 1000))} thousand positions a second`}
-                        nodes={phpNodes}
-                        depth={phpDepth}
-                        move={live ? (live.depths.filter((depth) => depth.nodes <= phpNodes).at(-1)?.line[0] ?? null) : (played?.php.san ?? null)}
-                        share={rustNodes ? phpNodes / rustNodes : phpShare}
-                    />
-
-                    {(latest ?? played) && (
-                        <dl className="chess-facts">
-                            {latest && (
-                                <>
-                                    <div>
-                                        <dt>It expects</dt>
-                                        <dd>{latest.line.join(' ')}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>Score</dt>
-                                        <dd>{scoreText(latest.score)}</dd>
-                                    </div>
-                                </>
-                            )}
-                            {!live && played && played.php.nodes > 0 && (
-                                <div>
-                                    <dt>Positions</dt>
-                                    <dd>
-                                        {played.php.millis < thinkMillis
-                                            ? `Both finish this search: Rust in ${millisText(played.millis)}, PHP in about ${millisText(played.php.millis)}`
-                                            : `Rust saw ${(played.nodes / played.php.nodes).toFixed(1)}× as many as PHP would have`}
-                                    </dd>
-                                </div>
-                            )}
-                            {!live && played && played.depth !== null && played.php.depth !== null && played.depth > played.php.depth && (
-                                <div>
-                                    <dt>Looking ahead</dt>
-                                    <dd>
-                                        Rust saw {played.depth - played.php.depth} {played.depth - played.php.depth === 1 ? 'move' : 'moves'} further
-                                        {played.php.san && played.php.san !== played.san && `, and PHP would have played ${played.php.san} instead`}
-                                    </dd>
-                                </div>
-                            )}
-                        </dl>
-                    )}
-
-                    <p className="note">
-                        The PHP lane doesn't run PHP. The engine is written twice, in Rust and in PHP, line for line, and searched to the same depth the
-                        two visit exactly the same positions. PHP 8.4 with its JIT got through {count(phpRate)} a second to Rust's {count(rustRate)},
-                        measured on the same machine, so PHP's lane is that share of the search you're watching, and the deepest search that fits in it.
-                        Both engines are in <a href="https://github.com/springloadedco/laravel-rust/tree/main/chess">the code</a>.
-                    </p>
-                </section>
-            </div>
+            )}
         </ExhibitLayout>
     )
 }
@@ -364,6 +371,130 @@ function Lane({ name, detail, nodes, depth, move, share, isRust = false }: LaneP
                     <dd>{move ?? '–'}</dd>
                 </div>
             </dl>
+        </div>
+    )
+}
+
+type Seen = { nodes: number; millis: number; depth: number | null; score: Score | null; line: string[]; san: string | null }
+type MatchState = {
+    number: number
+    opening: string
+    rust: 'w' | 'b'
+    placement: string
+    sans: string[]
+    last: string | null
+    status: string
+    turn: 'rust' | 'php' | null
+    paused: boolean
+    seen: { rust: Seen; php: Seen }
+    result: 'rust' | 'php' | 'draw' | null
+    tally: { rust: number; php: number; draws: number }
+}
+
+/** The server playing itself, Rust against PHP's share of the same second, until you start a game. */
+function Match({ onPlay, phpShare }: { onPlay: (as: 'w' | 'b') => void; phpShare: number }) {
+    const [state, setState] = useState<MatchState | null>(null)
+
+    useEffect(() => {
+        const source = new EventSource('/chess/match')
+        source.addEventListener('match', (event) => setState(JSON.parse((event as MessageEvent).data)))
+        return () => source.close()
+    }, [])
+
+    const board = squares(state?.placement ?? '8/8/8/8/8/8/8/8')
+    const highlighted = state?.last ? [index(state.last.slice(0, 2)), index(state.last.slice(2, 4))] : []
+    const rust = state?.seen.rust
+    const php = state?.seen.php
+    // Both bars measure against Rust's second, which PHP's search is that share of...
+    const most = Math.max(rust?.nodes ?? 0, (php?.nodes ?? 0) / phpShare, 1)
+    const name = (side: 'w' | 'b') => (state?.rust === side ? 'Rust' : 'PHP')
+    const detail = (side: 'rust' | 'php', seen?: Seen) =>
+        state?.turn === side ? `thinking · ${((seen?.millis ?? 0) / 1000).toFixed(1)} s` : 'its last move'
+
+    const said = !state
+        ? 'Setting up the board…'
+        : state.result === 'draw'
+          ? `${ENDINGS[state.status] ?? 'A draw'}. The next game starts in a moment.`
+          : state.result
+            ? `Checkmate. ${state.result === 'rust' ? 'Rust' : 'PHP'} wins. The next game starts in a moment.`
+            : state.paused
+              ? 'Paused while someone plays the server.'
+              : state.turn
+                ? `${state.turn === 'rust' ? 'Rust' : 'PHP'} is thinking…`
+                : `${state.status === 'check' ? 'Check. ' : ''}${name(state.sans.length % 2 === 0 ? 'w' : 'b')} to move.`
+
+    return (
+        <div className="chess">
+            <div className="chess-board-column">
+                <p className="chess-match-players">
+                    <span>{state && `Black: ${name('b')}`}</span>
+                    <span>{state && `Game ${count(state.number + 1)} · ${state.opening}`}</span>
+                </p>
+                <div className="chess-board" role="img" aria-label="The server's own game">
+                    {board.map((piece, i) => {
+                        const isDark = (Math.floor(i / 8) + (i % 8)) % 2 === 1
+                        const classes = ['square', isDark ? 'is-dark' : 'is-light', highlighted.includes(i) && 'is-last']
+                        return (
+                            <div key={i} className={classes.filter(Boolean).join(' ')}>
+                                {i >= 56 && <span className="coordinate is-file">{FILES[i % 8]}</span>}
+                                {i % 8 === 0 && <span className="coordinate is-rank">{8 - Math.floor(i / 8)}</span>}
+                                {piece && <span className={piece === piece.toUpperCase() ? 'piece is-white' : 'piece is-black'}>{GLYPHS[piece.toLowerCase()]}</span>}
+                            </div>
+                        )
+                    })}
+                </div>
+                <p className="chess-match-players">
+                    <span>{state && `White: ${name('w')}`}</span>
+                </p>
+
+                <p className="chess-status" aria-live="polite">
+                    {said}
+                </p>
+
+                <div className="actions">
+                    <button className="primary" onClick={() => onPlay('w')}>
+                        Play as white
+                    </button>
+                    <button className="secondary" onClick={() => onPlay('b')}>
+                        Play as black
+                    </button>
+                </div>
+
+                {state && state.sans.length > 0 && (
+                    <ol className="chess-moves">
+                        {state.sans.map((san, i) => (
+                            <li key={i}>
+                                {i % 2 === 0 && <span className="chess-number">{i / 2 + 1}.</span>}
+                                {san}
+                            </li>
+                        ))}
+                    </ol>
+                )}
+            </div>
+
+            <section className="chess-think" aria-label="Both searches">
+                <span className="eyebrow">While nobody plays · Rust against PHP</span>
+
+                <Lane name="Rust" detail={detail('rust', rust)} nodes={rust?.nodes ?? 0} depth={rust?.depth ?? null} move={rust?.san ?? rust?.line[0] ?? null} share={(rust?.nodes ?? 0) / most} isRust />
+                <Lane name="PHP 8.4, JIT on" detail={detail('php', php)} nodes={php?.nodes ?? 0} depth={php?.depth ?? null} move={php?.san ?? php?.line[0] ?? null} share={(php?.nodes ?? 0) / most} />
+
+                {state && (
+                    <dl className="chess-facts">
+                        <div>
+                            <dt>Score</dt>
+                            <dd>
+                                Rust {count(state.tally.rust)} · PHP {count(state.tally.php)} · {count(state.tally.draws)} {state.tally.draws === 1 ? 'draw' : 'draws'}
+                            </dd>
+                        </div>
+                    </dl>
+                )}
+
+                <p className="note">
+                    Both sides are the same engine with one second a move. Rust's side searches for the whole second. PHP's side stops after the share
+                    of positions PHP 8.4 with its JIT gets through in a second, measured on the same machine, and its search is played back at that
+                    speed. Nobody waits for this game: it stops the moment someone asks the server for a move.
+                </p>
+            </section>
         </div>
     )
 }

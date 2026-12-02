@@ -35,6 +35,7 @@ fn web(route: &mut Router) {
     route.get("/sand/events", sand::events);
     route.get("/chess", chess::show);
     route.get("/chess/think", chess::think);
+    route.get("/chess/match", chess::watch);
     route.get("/server", servers::show);
     route.get("/server/life", servers::life);
     route.get("/server/feed", servers::feed);

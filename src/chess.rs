@@ -6,17 +6,17 @@
 //! positions PHP gets through in the time Rust takes, and the deepest search that fits in them.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use chess::{BLACK, Event as Searching, Iteration, Limits, Move, Position, Status, mate_in, search};
+use chess::{BLACK, WHITE, Event as Searching, Iteration, Limits, Move, Position, Status, mate_in, search};
 use laravel::head::{self, Head, ImageType, OgImage};
 use laravel::http::Request;
 use laravel::http::sse::{Event, EventStream};
 use laravel::inertia::{self, Page, props};
 use laravel::rate_limit::{self, Limit};
 use serde_json::{Value, json};
-use tokio::sync::{Semaphore, mpsc};
+use tokio::sync::{Semaphore, SemaphorePermit, broadcast, mpsc};
 
 /// How long the server thinks about each move.
 const THINK: Duration = Duration::from_millis(1000);
@@ -49,12 +49,15 @@ pub fn glance() -> Value {
     json!({ "moves": BOARD.moves.load(Ordering::Relaxed), "positions": BOARD.positions.load(Ordering::Relaxed) })
 }
 
-/// The moves played and positions searched, which outlast this process.
+/// The moves played and positions searched, and the match's score, which outlast this process.
 pub fn kept() -> Value {
-    glance()
+    json!({ "moves": BOARD.moves.load(Ordering::Relaxed), "positions": BOARD.positions.load(Ordering::Relaxed), "match": tally() })
 }
 
 pub fn restore(kept: &Value) {
+    MATCH.rust.fetch_add(kept["match"]["rust"].as_u64().unwrap_or(0), Ordering::Relaxed);
+    MATCH.php.fetch_add(kept["match"]["php"].as_u64().unwrap_or(0), Ordering::Relaxed);
+    MATCH.draws.fetch_add(kept["match"]["draws"].as_u64().unwrap_or(0), Ordering::Relaxed);
     BOARD.moves.fetch_add(kept["moves"].as_u64().unwrap_or(0), Ordering::Relaxed);
     BOARD.positions.fetch_add(kept["positions"].as_u64().unwrap_or(0), Ordering::Relaxed);
 }
@@ -270,4 +273,271 @@ fn php(position: &mut Position, iterations: &[Iteration], nodes: u64, elapsed: D
         "depth": reached.map(|iteration| iteration.depth),
         "san": reached.and_then(|iteration| iteration.line.first()).map(|&mv| position.san(mv)),
     })
+}
+
+// The match: Rust against PHP, while nobody is playing. One game for every open page, played only
+// while a page is watching, and paused whenever someone asks the server for a move, so it never
+// takes the core from a person.
+
+/// The positions each match starts from, so the games differ, with Rust taking white and black in
+/// turn. An odd count, so every opening comes round with Rust on both sides.
+const OPENINGS: [(&str, &str); 9] = [
+    ("Italian Game", "e2e4 e7e5 g1f3 b8c6 f1c4"),
+    ("Sicilian Defence", "e2e4 c7c5"),
+    ("Queen's Gambit", "d2d4 d7d5 c2c4"),
+    ("French Defence", "e2e4 e7e6 d2d4 d7d5"),
+    ("Ruy Lopez", "e2e4 e7e5 g1f3 b8c6 f1b5"),
+    ("King's Indian Defence", "d2d4 g8f6 c2c4 g7g6"),
+    ("Caro-Kann Defence", "e2e4 c7c6 d2d4 d7d5"),
+    ("English Opening", "c2c4 e7e5"),
+    ("Scandinavian Defence", "e2e4 d7d5"),
+];
+/// How long a move stays on the board before the next search starts.
+const BETWEEN_MOVES: Duration = Duration::from_millis(1200);
+/// How long a finished game stays on the board before the next one.
+const BETWEEN_GAMES: Duration = Duration::from_secs(8);
+/// A match this long is called a draw, in half-moves.
+const MATCH_PLIES: usize = 300;
+
+struct Match {
+    /// The match as JSON, every time it changes.
+    feed: broadcast::Sender<Arc<str>>,
+    /// The latest of those, for a page that's just arrived.
+    latest: Mutex<Arc<str>>,
+    rust: AtomicU64,
+    php: AtomicU64,
+    draws: AtomicU64,
+}
+
+static MATCH: LazyLock<Match> = LazyLock::new(|| {
+    laravel::task::spawn(referee());
+
+    Match { feed: broadcast::channel(64).0, latest: Mutex::new(Arc::from("null")), rust: AtomicU64::new(0), php: AtomicU64::new(0), draws: AtomicU64::new(0) }
+});
+
+/// The match's score, which outlasts this process.
+fn tally() -> Value {
+    json!({ "rust": MATCH.rust.load(Ordering::Relaxed), "php": MATCH.php.load(Ordering::Relaxed), "draws": MATCH.draws.load(Ordering::Relaxed) })
+}
+
+/// One side's search, as the page shows it.
+#[derive(Default, Clone, serde::Serialize)]
+struct Seen {
+    nodes: u64,
+    millis: u64,
+    depth: Option<u32>,
+    score: Option<Value>,
+    line: Vec<String>,
+    /// The move it played, once it has.
+    san: Option<String>,
+}
+
+/// One game of the match, as the referee plays it.
+struct Game {
+    number: u64,
+    opening: &'static str,
+    rust: i8,
+    position: Position,
+    sans: Vec<String>,
+    last: Option<String>,
+    /// Who is searching: "rust" or "php".
+    turn: Option<&'static str>,
+    paused: bool,
+    seen: [Seen; 2],
+    result: Option<&'static str>,
+}
+
+impl Game {
+    fn new(number: u64) -> Self {
+        let (opening, moves) = OPENINGS[(number as usize) % OPENINGS.len()];
+        let mut game = Self {
+            number,
+            opening,
+            rust: if number % 2 == 0 { WHITE } else { BLACK },
+            position: Position::start(),
+            sans: Vec::new(),
+            last: None,
+            turn: None,
+            paused: false,
+            seen: [Seen::default(), Seen::default()],
+            result: None,
+        };
+        for text in moves.split_whitespace() {
+            let mv = game.position.parse_uci(text).expect("the openings are legal");
+            game.sans.push(game.position.san(mv));
+            game.last = Some(mv.uci());
+            game.position.make(mv);
+        }
+        game
+    }
+
+    fn is_rusts_turn(&self) -> bool {
+        self.position.side == self.rust
+    }
+
+    /// Tell every page, and keep it for the next one to arrive.
+    fn tell(&mut self) {
+        let now = status(&mut self.position);
+        let text: Arc<str> = Arc::from(
+            json!({
+                "number": self.number,
+                "opening": self.opening,
+                "rust": if self.rust == BLACK { "b" } else { "w" },
+                "placement": self.position.placement(),
+                "sans": self.sans,
+                "last": self.last,
+                "status": now,
+                "turn": self.turn,
+                "paused": self.paused,
+                "seen": { "rust": self.seen[0], "php": self.seen[1] },
+                "result": self.result,
+                "tally": tally(),
+            })
+            .to_string(),
+        );
+        let mut latest = MATCH.latest.lock().unwrap();
+        *latest = text.clone();
+        let _ = MATCH.feed.send(text);
+    }
+}
+
+/// Play the match, one move at a time, while anyone watches.
+async fn referee() {
+    let mut game = Game::new(MATCH.rust.load(Ordering::Relaxed) + MATCH.php.load(Ordering::Relaxed) + MATCH.draws.load(Ordering::Relaxed));
+    game.tell();
+    loop {
+        if MATCH.feed.receiver_count() == 0 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            continue;
+        }
+
+        if game.result.is_some() {
+            tokio::time::sleep(BETWEEN_GAMES).await;
+            game = Game::new(game.number + 1);
+            game.tell();
+            continue;
+        }
+
+        tokio::time::sleep(BETWEEN_MOVES).await;
+        let Ok(permit) = BOARD.thinking.try_acquire() else {
+            if !game.paused {
+                game.paused = true;
+                game.tell();
+            }
+            continue;
+        };
+        game.paused = false;
+        if !play(&mut game, permit).await {
+            game.turn = None;
+            game.paused = true;
+            game.tell();
+        }
+    }
+}
+
+/// Search and play one move of the match, or give up when someone needs the core or nobody's
+/// watching any more. PHP's move is the same engine stopped after PHP's share of the second, which
+/// is how many positions PHP 8.4 gets through in it, played out over the whole second.
+async fn play(game: &mut Game, permit: SemaphorePermit<'static>) -> bool {
+    let is_rust = game.is_rusts_turn();
+    let lane = usize::from(!is_rust);
+    let (time, pace) = if is_rust { (THINK, 1.0) } else { (THINK.mul_f64(PHP_SHARE), PHP_SHARE) };
+    game.turn = Some(if is_rust { "rust" } else { "php" });
+    game.seen[lane] = Seen::default();
+    game.tell();
+
+    let side = game.position.side;
+    let (progress, mut heard) = mpsc::unbounded_channel::<(Duration, Seen)>();
+    let searching = laravel::task::spawn_blocking({
+        let mut position = game.position.clone();
+        move || {
+            let stop = AtomicBool::new(false);
+            let started = Instant::now();
+            let mut told = started;
+            let mut copy = position.clone();
+            let mut seen = Seen::default();
+            let limits = Limits { depth: 63, time: Some(time), stop: Some(&stop) };
+            let outcome = search(&mut position, &limits, &mut |event| match event {
+                Searching::Nodes(nodes) => {
+                    if BOARD.waiting.load(Ordering::Relaxed) > 0 || MATCH.feed.receiver_count() == 0 {
+                        stop.store(true, Ordering::Relaxed);
+                    }
+                    if told.elapsed() >= PROGRESS_EVERY.mul_f64(pace) {
+                        told = Instant::now();
+                        seen.nodes = nodes;
+                        let _ = progress.send((started.elapsed(), seen.clone()));
+                    }
+                }
+                Searching::Iteration(iteration) => {
+                    seen.nodes = iteration.nodes;
+                    seen.depth = Some(iteration.depth);
+                    seen.score = Some(score(iteration.score, side));
+                    seen.line = written(&mut copy, &iteration.line);
+                    let _ = progress.send((iteration.elapsed, seen.clone()));
+                }
+            });
+            drop(permit);
+            (stop.load(Ordering::Relaxed), outcome)
+        }
+    });
+
+    // Rust's search is shown as it happens. PHP's is over in a tenth of the time, then played back
+    // at PHP's speed.
+    let shown = Instant::now();
+    while let Some((elapsed, mut seen)) = heard.recv().await {
+        let at = elapsed.div_f64(pace);
+        tokio::time::sleep(at.saturating_sub(shown.elapsed())).await;
+        seen.millis = at.as_millis() as u64;
+        game.seen[lane] = seen;
+        game.tell();
+    }
+    let Ok((stopped, outcome)) = searching.await else { return false };
+    if stopped {
+        return false;
+    }
+
+    let san = game.position.san(outcome.best);
+    let seen = &mut game.seen[lane];
+    seen.nodes = outcome.nodes;
+    seen.millis = outcome.elapsed.div_f64(pace).as_millis() as u64;
+    seen.san = Some(san.clone());
+    game.position.make(outcome.best);
+    game.sans.push(san);
+    game.last = Some(outcome.best.uci());
+    game.turn = None;
+
+    let now = status(&mut game.position);
+    if now == "checkmate" {
+        let rust_won = game.position.side != game.rust;
+        game.result = Some(if rust_won { "rust" } else { "php" });
+        if rust_won { &MATCH.rust } else { &MATCH.php }.fetch_add(1, Ordering::Relaxed);
+    } else if !matches!(now, "playing" | "check") || game.sans.len() >= MATCH_PLIES {
+        game.result = Some("draw");
+        MATCH.draws.fetch_add(1, Ordering::Relaxed);
+    }
+    game.tell();
+    true
+}
+
+/// The match as it stands, then every change to it, for as long as the page watches.
+pub async fn watch() -> EventStream {
+    EventStream::channel(async move |sse| {
+        loop {
+            let (now, mut feed) = {
+                let latest = MATCH.latest.lock().unwrap();
+                (latest.clone(), MATCH.feed.subscribe())
+            };
+            if &*now != "null" {
+                sse.send(Event::new("match", &*now)).await?;
+            }
+            loop {
+                match feed.recv().await {
+                    Ok(text) => sse.send(Event::new("match", &*text)).await?,
+                    Err(broadcast::error::RecvError::Lagged(_)) => break,
+                    Err(broadcast::error::RecvError::Closed) => return Ok(()),
+                }
+            }
+        }
+    })
+    .without_end_event()
 }

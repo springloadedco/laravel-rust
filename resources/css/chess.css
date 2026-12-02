@@ -220,3 +220,14 @@
     grid-template-columns: 120px 1fr;
     gap: 16px;
 }
+
+/* Who plays which side of the server's own game, above and below the board. */
+.chess-match-players {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 1.5em;
+    margin: 8px 0;
+    color: var(--ink-soft);
+    font-weight: 500;
+}
