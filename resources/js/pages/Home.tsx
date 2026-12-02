@@ -204,7 +204,9 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
                     Laravel <span className="text-highlight">Rust</span>
                 </h1>
                 <p className="lede">
-                    Springloaded built these to see what Laravel Rust makes cheap, built in and the default.
+                    Springloaded spun up these experiments to see what Laravel Rust makes cheap. We're running on the
+                    smallest possible Laravel Cloud instance, and chose exhibits we thought might typically crush a PHP
+                    server CPU. Let's try to crush this one!
                 </p>
             </header>
 
