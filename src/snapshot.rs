@@ -1,6 +1,7 @@
 //! The site's running totals, kept in Laravel Cloud Object Storage so a deploy or a restart
 //! doesn't set them back to zero: the servers booted, sand poured, pixels placed, requests
-//! answered, and both games' scores. The canvas, the sand world and anything live start afresh.
+//! answered, chess moves played, and both games' scores. The canvas, the sand world and anything
+//! live start afresh.
 //!
 //! A tick reads them from the `snapshots` disk when the process boots, then writes them every
 //! WRITE_EVERY and once more as the process stops. Cloud boots the new process before it stops the
@@ -14,7 +15,7 @@ use laravel::storage::{self, NotFound};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use crate::{canvas, game, league, load, sand, servers};
+use crate::{canvas, chess, game, league, load, sand, servers};
 
 /// The Object Storage bucket's disk name in Laravel Cloud.
 const DISK: &str = "snapshots";
@@ -48,6 +49,7 @@ pub async fn keep() -> laravel::Result<()> {
         servers::restore(&read["servers"]);
         sand::restore(&read["sand"]);
         canvas::restore(&read["canvas"]);
+        chess::restore(&read["chess"]);
         load::restore(&read["load"]);
         READ.send_replace(Some(read));
         return Ok(());
@@ -57,6 +59,7 @@ pub async fn keep() -> laravel::Result<()> {
         "servers": servers::kept(),
         "sand": sand::kept(),
         "canvas": canvas::kept(),
+        "chess": chess::kept(),
         "load": load::kept(),
         // A game that hasn't started since the boot still has the scores it was read with.
         "tag": game::kept().unwrap_or_else(|| read["tag"].clone()),

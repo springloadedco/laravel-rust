@@ -49,6 +49,16 @@ pub fn glance() -> Value {
     json!({ "moves": BOARD.moves.load(Ordering::Relaxed), "positions": BOARD.positions.load(Ordering::Relaxed) })
 }
 
+/// The moves played and positions searched, which outlast this process.
+pub fn kept() -> Value {
+    glance()
+}
+
+pub fn restore(kept: &Value) {
+    BOARD.moves.fetch_add(kept["moves"].as_u64().unwrap_or(0), Ordering::Relaxed);
+    BOARD.positions.fetch_add(kept["positions"].as_u64().unwrap_or(0), Ordering::Relaxed);
+}
+
 pub async fn show() -> Page {
     head::merge(
         Head::new()
