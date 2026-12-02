@@ -7,6 +7,7 @@ import { count } from '../exhibits/format'
 import { Credit } from '../game/components/Credit'
 import { Logotype } from '../exhibits/Logotype'
 import { SPRINGLOADED, clock } from '../game/links'
+import { Minimap } from '../sand/Minimap'
 import { useSand } from '../sand/useSand'
 
 /** What a brush can pour, by the numbers in sand/src/lib.rs, in the colors it draws them. */
@@ -27,6 +28,9 @@ const SIZES = [
     { radius: 3, name: 'Wide brush', dot: '16px' },
 ]
 
+/** A phone held upright, where the world fills the screen's height and pans sideways. Matches sand.css. */
+const UPRIGHT = '(orientation: portrait) and (max-width: 600px)'
+
 /** The countdown to gravity turning over is marked from this many seconds out. */
 const SOON = 10
 
@@ -40,6 +44,19 @@ export default function SandPage({ width, height }: Props) {
     const [radius, setRadius] = useState(SIZES[1].radius)
     const { hud, hasFailed, hasPoured, vote } = useSand(world, ghost, { element: chosen.element, radius, color: chosen.color })
     const live = hud?.status === 'live' ? hud : null
+    const view = useRef<HTMLDivElement>(null)
+    // On a phone held upright, the view starts on the logo in the middle of the world...
+    const [pan, setPan] = useState(0.5)
+    const [shows, setShows] = useState(1)
+    const isUpright = useMedia(UPRIGHT)
+
+    useEffect(() => {
+        const measure = () => setShows(Math.min(1, view.current!.clientWidth / world.current!.getBoundingClientRect().width))
+        const observer = new ResizeObserver(measure)
+        observer.observe(view.current!)
+
+        return () => observer.disconnect()
+    }, [])
 
     useEffect(() => {
         if (hasPoured) track('Pour sand')
@@ -59,9 +76,11 @@ export default function SandPage({ width, height }: Props) {
             </nav>
 
             <div className="sand-stage">
-                <div className="sand-world" style={{ '--aspect': width / height } as CSSProperties}>
-                    <canvas ref={world} aria-label="A world of sand that everyone here shares. Drag to pour." />
-                    <canvas ref={ghost} className="sand-ghost" aria-hidden="true" />
+                <div ref={view} className="sand-view" style={{ '--aspect': width / height, '--pan': pan } as CSSProperties}>
+                    <div className="sand-world">
+                        <canvas ref={world} aria-label="A world of sand that everyone here shares. Drag to pour." />
+                        <canvas ref={ghost} className="sand-ghost" aria-hidden="true" />
+                    </div>
 
                     {live && (
                         <>
@@ -86,6 +105,7 @@ export default function SandPage({ width, height }: Props) {
                                 In step with the server · <strong>{count(live.checks)}</strong> {live.checks === 1 ? 'check' : 'checks'}
                             </p>
                             {!hasPoured && <p className="sand-hint">Drag to pour</p>}
+                            {isUpright && shows < 1 && <Minimap world={world} pan={pan} shows={shows} onPan={setPan} />}
                         </>
                     )}
 
@@ -167,4 +187,20 @@ export default function SandPage({ width, height }: Props) {
             </dialog>
         </div>
     )
+}
+
+/** Whether the page matches a media query, as it changes. */
+function useMedia(query: string) {
+    const [matches, setMatches] = useState(() => matchMedia(query).matches)
+
+    useEffect(() => {
+        const media = matchMedia(query)
+        const change = () => setMatches(media.matches)
+        media.addEventListener('change', change)
+        change()
+
+        return () => media.removeEventListener('change', change)
+    }, [query])
+
+    return matches
 }
