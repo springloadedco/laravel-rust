@@ -16,6 +16,7 @@ type Reading = {
     tag: { people: number | null; bots: number | null }
     league: { people: number | null; matches: number | null }
     canvas: { viewers: number; pixelsPlaced: number }
+    chess: { moves: number; positions: number }
     /** The Laravel Cloud deployment that put this process live: how long it took, and cargo's share. */
     deploy: { number: string; commit: string; seconds: number; compile: number | null } | null
     /** The App cluster's compute, from Laravel Cloud's API. Memory is in MiB. */
@@ -121,7 +122,7 @@ function WhereItRuns({ reading }: { reading: Reading }) {
 type Exhibit = { href: string; surface: string; shows: string; title: string; text: string; now: string; go: string }
 
 function exhibits(reading: Reading): Exhibit[] {
-    const { servers, sand, tag, league, canvas } = reading
+    const { servers, sand, tag, league, canvas, chess } = reading
 
     return [
         {
@@ -175,6 +176,18 @@ function exhibits(reading: Reading): Exhibit[] {
             text: 'Paint together. Every viewer is one request that stays open, so strokes arrive as they happen.',
             now: `${count(canvas.pixelsPlaced)} pixels placed · ${count(canvas.viewers)} watching`,
         },
+        {
+            href: '/chess',
+            surface: 'surface-mist',
+            go: 'Play',
+            shows: 'Raw speed',
+            title: 'Chess',
+            text: 'Play the server. Rust makes millions of positions a move cheap, and the page shows how far the same engine in PHP gets in that second.',
+            now:
+                chess.moves === 0
+                    ? 'Nobody has played it yet'
+                    : `${count(chess.moves)} ${chess.moves === 1 ? 'move' : 'moves'} played · ${count(chess.positions)} positions searched`,
+        },
     ]
 }
 
@@ -186,7 +199,7 @@ export default function HomePage({ reading: first }: { reading: Reading }) {
     return (
         <ExhibitLayout title="Laravel Rust · Springloaded" isGallery>
             <header>
-                <span className="eyebrow">Five exhibits by Springloaded</span>
+                <span className="eyebrow">Six exhibits by Springloaded</span>
                 <h1>
                     Laravel <span className="text-highlight">Rust</span>
                 </h1>

@@ -1,12 +1,13 @@
 # Laravel Rust
 
-Five exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.1 with Inertia + React, by [Springloaded](https://springloaded.co). Each shows something Laravel Rust makes cheap, built in or the default. One process runs all of them.
+Six exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.1 with Inertia + React, by [Springloaded](https://springloaded.co). Each shows something Laravel Rust makes cheap, built in or the default. One process runs all of them.
 
 - **A server just for you** (`/server`): every visit boots a whole new copy of the app, which answers that one request and exits.
 - **Sand** (`/sand`): one world of falling sand that everyone pours into. The server and the page step it with the same Rust.
 - **Crab Tag** (`/tag`): a few players hatch as crabs, a crab that touches an artisan turns them into a crab, and the round ends when nobody is left to pinch or after 90 seconds.
 - **Crate League** (`/league`): car soccer, three a side, PHP against Rust. Bots drive every seat nobody has taken, and a new match opens whenever the others are full.
 - **Pixel canvas** (`/canvas`): a canvas everyone paints on, over server-sent events.
+- **Chess** (`/chess`): play the server, and watch it search beside the same engine in PHP.
 
 The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open. Links between the pages are Inertia visits, so moving between exhibits doesn't reload the document.
 
@@ -85,6 +86,29 @@ The page moves your own player right away and corrects toward the server's posit
 ## Pixel canvas
 
 Every viewer holds one request open, and each pixel goes out on all of them as it's placed: `src/canvas.rs`, `resources/js/pages/Canvas.tsx`.
+
+## Chess
+
+The rules and the engine live in their own crate, `chess`: a 0x88 board, alpha-beta with iterative deepening, a quiescence search and a transposition table, with move generation checked against the published perft counts. The server thinks for one second a move on the blocking pool (`task::spawn_blocking`), one search at a time, and streams the search to the page over server-sent events. A page that leaves stops its search.
+
+`chess/bench/chess.php` is the same engine in PHP, line for line, so to the same depth the two visit exactly the same positions. The page doesn't run PHP: its PHP lane is PHP's share of the search Rust did, and the deepest search that fits in it. The share comes from running both on the same 4-core machine:
+
+```sh
+cargo run -p chess --release --example bench
+php -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M -d memory_limit=1G chess/bench/chess.php
+```
+
+| Engine            | Positions | Time    | Positions a second |
+| ----------------- | --------- | ------- | ------------------ |
+| Rust (release)    | 1,409,306 | 0.30 s  | about 4.3 million  |
+| PHP 8.4, JIT on   | 1,409,306 | 2.98 s  | about 470,000      |
+| PHP 8.4, JIT off  | 1,409,306 | 8.66 s  | about 163,000      |
+
+The node counts must match. If they don't, the two engines have drifted apart. With the server held to one core, Sand's beats stayed 33 ms apart (34.5 ms at worst) through three searches in a row.
+
+- The engine and its tests: `chess/src/lib.rs`, `chess/src/search.rs`
+- The search on the server: `src/chess.rs`
+- The page: `resources/js/pages/Chess.tsx`
 
 ## How much one process handles
 

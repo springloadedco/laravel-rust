@@ -189,7 +189,9 @@ a:hover > .primary {
         grid-template-columns: 1fr 1fr;
     }
 
-    .cards li:first-child {
+    /* The first card, and a last one left on its own, take the whole row. */
+    .cards li:first-child,
+    .cards li:last-child:nth-child(even) {
         grid-column: 1 / -1;
     }
 }

@@ -6,6 +6,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 mod canvas;
+mod chess;
 mod cloud;
 mod game;
 mod home;
@@ -31,6 +32,8 @@ fn web(route: &mut Router) {
     route.get("/events", canvas::events);
     route.get("/sand", sand::show);
     route.get("/sand/events", sand::events);
+    route.get("/chess", chess::show);
+    route.get("/chess/think", chess::think);
     route.get("/server", servers::show);
     route.get("/server/life", servers::life);
     route.get("/server/feed", servers::feed);

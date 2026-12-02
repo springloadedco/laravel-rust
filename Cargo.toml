@@ -8,6 +8,7 @@ default-run = "hello"
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
+chess = { path = "chess" }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 laravel-rust = "0.1.1"
 league-sim = { path = "sim" }
@@ -18,7 +19,7 @@ tracing = "0.1"
 tokio = { version = "1.54.1", features = ["sync", "time", "macros"] }
 
 [workspace]
-members = ["sim", "sand"]
+members = ["sim", "sand", "chess"]
 
 # The games' rules as the pages load them: `npm run build:sim`.
 [profile.wasm]
