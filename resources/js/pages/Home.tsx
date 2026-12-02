@@ -173,7 +173,7 @@ function exhibits(reading: Reading): Exhibit[] {
             go: 'Paint',
             shows: 'Requests that wait',
             title: 'Pixel canvas',
-            text: 'Paint together on a million pixels. Every second the server maps every patch of one colour and ranks the biggest territories.',
+            text: 'Paint together. Every viewer is one request that stays open, so strokes arrive as they happen.',
             now: `${count(canvas.pixelsPlaced)} pixels placed · ${count(canvas.viewers)} watching`,
         },
         {
