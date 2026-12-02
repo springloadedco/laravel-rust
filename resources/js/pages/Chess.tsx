@@ -210,7 +210,7 @@ export default function ChessPage({ placement: first, legal: firstLegal, thinkMi
             <div className="chess">
                 <div className="chess-board-column">
                     <div className="chess-board" role="grid" aria-label="Chess board">
-                        {order.map((i) => {
+                        {order.map((i, shown) => {
                             const piece = board[i]
                             const isDark = (Math.floor(i / 8) + (i % 8)) % 2 === 1
                             const classes = [
@@ -222,6 +222,8 @@ export default function ChessPage({ placement: first, legal: firstLegal, thinkMi
                             ]
                             return (
                                 <button key={i} className={classes.filter(Boolean).join(' ')} onClick={() => click(i)} aria-label={`${nameOf(i)} ${piece || 'empty'}`}>
+                                    {shown >= 56 && <span className="coordinate is-file">{FILES[i % 8]}</span>}
+                                    {shown % 8 === 0 && <span className="coordinate is-rank">{8 - Math.floor(i / 8)}</span>}
                                     {piece && <span className={piece === piece.toUpperCase() ? 'piece is-white' : 'piece is-black'}>{GLYPHS[piece.toLowerCase()]}</span>}
                                 </button>
                             )
