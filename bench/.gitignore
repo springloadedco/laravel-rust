@@ -1,0 +1,5 @@
+/rust/target
+/rust/.env
+/php/vendor
+/php/.env
+/php/database/*.sqlite
