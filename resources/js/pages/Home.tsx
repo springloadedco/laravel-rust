@@ -143,6 +143,18 @@ function exhibits(reading: Reading): Exhibit[] {
                     : `${count(servers.born)} booted · the last lived ${milliseconds(servers.latestLived)} ms`,
         },
         {
+            href: '/wake',
+            surface: 'surface-energy',
+            go: 'Race',
+            shows: 'Scale to zero',
+            title: 'Wake race',
+            text: 'Three sleeping Laravel apps on $6 boxes, one in Rust and two in PHP. Wake them all at once and see which answers first.',
+            now:
+                rust === null || php === null
+                    ? 'Nobody has raced them yet'
+                    : `Last race: Rust woke in ${count(Math.round(rust / 1000))} ms, PHP in ${count(Math.round(php / 1000))} ms`,
+        },
+        {
             href: '/sand',
             surface: 'surface-tech-gray',
             go: 'Pour some',
@@ -201,18 +213,6 @@ function exhibits(reading: Reading): Exhibit[] {
             title: 'Cratecraft',
             text: 'Build in one world of blocks, and pour sand and water through it. The server and your browser step all million cells with the same Rust.',
             now: `${count(cratecraft.here)} here · ${count(cratecraft.edits)} edits made`,
-        },
-        {
-            href: '/wake',
-            surface: 'surface-energy',
-            go: 'Race',
-            shows: 'Scale to zero',
-            title: 'Wake race',
-            text: 'Three sleeping Laravel apps on $6 boxes, one in Rust and two in PHP. Wake them all at once and see which answers first.',
-            now:
-                rust === null || php === null
-                    ? 'Nobody has raced them yet'
-                    : `Last race: Rust woke in ${count(Math.round(rust / 1000))} ms, PHP in ${count(Math.round(php / 1000))} ms`,
         },
     ]
 }

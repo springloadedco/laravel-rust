@@ -100,7 +100,9 @@ Three more apps run on Laravel Cloud beside this one, each the only thing on a F
 
 A race asks every box for `/` at the same moment, from this server, and times each until its whole reply is back; then it asks each three more times awake and keeps the quickest. Only this server asks them, so it knows they're asleep 150 seconds after its last request, and the button waits until then. A race where any box answered within 60 ms of its awake time, because something else had woken it, is listed but left out of the medians. The races, the times behind the medians and when the boxes were last asked are kept with the running totals.
 
-- The race: `src/wake.rs`. The page: `resources/js/pages/Wake.tsx`, `resources/css/wake.css`
+Every counted race's wakes are kept, up to 20,000 a box, and the page charts them: a spread for each app as Laravel's benchmark draws one (the median, the 5th and 95th percentiles, the 1st to the 99th), and every wake in order with each app's running median. Each visitor gets one race an hour. After that a race needs a Cloudflare Turnstile token, which the server checks with Siteverify, when `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set; without them the visitor waits out the hour. Each address may also ask six times a minute. The environment has Cloudflare's Browser Integrity Check on; Cloud's rate-limit and firewall rules need a dedicated edge network.
+
+- The race: `src/wake.rs`. The page: `resources/js/pages/Wake.tsx`, `resources/js/wake/Charts.tsx`, `resources/css/wake.css`
 - The apps: `bench/rust`, `bench/php`
 
 Measured from an orb on the US west coast on 5 December 2026, 11 wakes each, all three woken at the same moment every 150 seconds (medians, 95th percentile in brackets). Rust answered first in all 11.
@@ -120,6 +122,8 @@ Under load, on copies of the same apps that never slept, from the same orb with 
 | Laravel PHP, Octane  | 133 MB      | 225 MB         | 816          | 210              |
 
 A Flex 512 MB box costs $0.0089 an hour awake in US East, $6 a month if it never sleeps.
+
+These are whole HTTPS requests, so they're longer than the wake times in Laravel's benchmark (154 ms for Laravel Rust, 712 ms for Laravel PHP), which come from Cloud's own telemetry and count only the platform restoring the app. Woken one at a time instead of together, after about 150 s asleep, the times came out the same. A stock `laravel new` app on PHP-FPM, and Octane with four workers on Flex 2 GB as the benchmark ran it, both woke more slowly than the bench PHP app here, which has no database and almost nothing to boot.
 
 ## Crab Tag
 

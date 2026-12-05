@@ -11,6 +11,10 @@
 //! how much of the wait was waking. Only this server races them, so it knows they're asleep once
 //! enough time has passed since its last request. Anyone else's request would wake one early, so a
 //! box that answered in about its awake time is shown as awake and the race isn't counted.
+//!
+//! Every visitor gets one race an hour for free. After that a race needs a Cloudflare Turnstile
+//! token, checked with Siteverify, when `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set;
+//! without them a visitor waits for the hour to pass.
 
 use std::collections::VecDeque;
 use std::sync::{LazyLock, Mutex};
@@ -40,9 +44,13 @@ const PATIENCE: Duration = Duration::from_secs(20);
 const AWAKE_ASKS: usize = 3;
 /// A box counts as having woken when it took at least this much longer asleep than awake.
 const WOKE_BY: u64 = 60_000;
-/// How many races the page lists, and how many of each box's wakes the medians cover.
+/// How many races the page lists, and how many of each box's wakes are kept, which is every one
+/// for a long while: the page charts them all.
 const RECENT: usize = 10;
-const KEPT: usize = 500;
+const KEPT: usize = 20_000;
+/// The races a visitor gets without proving they're a person.
+const FREE: Limit = Limit::per_hour(1);
+const SITEVERIFY: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 /// One box's part in a race. Times are microseconds, until its whole reply was back.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -124,8 +132,16 @@ fn state(track: &Track) -> Value {
         })
         .collect();
 
+    // Each box's wakes in milliseconds, oldest first, for the charts...
+    let samples: serde_json::Map<String, Value> = track
+        .times
+        .iter()
+        .map(|(name, times)| (name.clone(), json!(times.iter().map(|(asleep, _)| asleep / 1000).collect::<Vec<_>>())))
+        .collect();
+
     json!({
         "races": track.races,
+        "samples": samples,
         "asleepAt": track.touched_at + ASLEEP_AFTER.as_millis() as u64,
         "running": track.running,
         "recent": track.recent,
@@ -137,7 +153,16 @@ fn publish(track: &Track) {
     STATE.send_replace(state(track));
 }
 
-pub async fn show() -> Page {
+fn turnstile() -> Option<(String, String)> {
+    let key = |name| std::env::var(name).ok().filter(|value: &String| !value.is_empty());
+    key("TURNSTILE_SITE_KEY").zip(key("TURNSTILE_SECRET_KEY"))
+}
+
+fn free_key(request: &Request) -> String {
+    format!("wake-free:{}", request.ip())
+}
+
+pub async fn show(request: Request) -> laravel::Result<Page> {
     head::merge(
         Head::new()
             .exact_title("Wake race · Laravel Rust")
@@ -148,16 +173,49 @@ pub async fn show() -> Page {
             .og_image(OgImage::new("/wake-race.png?v=1").mime(ImageType::Png).size(2400, 1260).alt("Wake race: Laravel Rust and Laravel PHP woken from sleep at the same moment on Laravel Cloud")),
     );
 
-    inertia::render("Wake", props! { "state" => STATE.borrow().clone(), "now" => now() })
+    let free = rate_limit::check(&free_key(&request), FREE).await?.is_ok();
+    let site_key = turnstile().map(|(site_key, _)| site_key);
+
+    Ok(inertia::render("Wake", props! { "state" => STATE.borrow().clone(), "now" => now(), "free" => free, "siteKey" => site_key }))
 }
 
-/// Starts a race, when every box is asleep and none is running.
+#[laravel::input]
+struct Starting {
+    /// A Turnstile token, for a visitor who has had their free race.
+    token: Option<String>,
+}
+
+/// Whether Cloudflare says the token came from a person on this site.
+async fn is_human(secret: &str, token: &str, request: &Request) -> bool {
+    let asking = client::post(SITEVERIFY)
+        .form(json!({ "secret": secret, "response": token, "remoteip": request.ip().to_string() }))
+        .timeout(Duration::from_secs(10));
+    let Ok(reply) = asking.await else { return false };
+
+    reply.json::<Value>().is_ok_and(|said| said["success"] == true)
+}
+
+/// Starts a race, when every box is asleep and none is running: 409 when they aren't, 428 when the
+/// visitor has had their free race and must pass Turnstile, and 429 when there's no Turnstile to pass.
 pub async fn race(request: Request) -> laravel::Result<StatusCode> {
     rate_limit::attempt(&format!("wake:{}", request.ip()), Limit::per_minute(6)).await??;
+    let Starting { token } = request.parse()?;
+
+    if !is_ready() {
+        return Ok(StatusCode::CONFLICT);
+    }
+    let free_key = free_key(&request);
+    if rate_limit::check(&free_key, FREE).await?.is_err() {
+        let Some((_, secret)) = turnstile() else { return Ok(StatusCode::TOO_MANY_REQUESTS) };
+        let Some(token) = token.filter(|token| !token.is_empty()) else { return Ok(StatusCode::PRECONDITION_REQUIRED) };
+        if !is_human(&secret, &token, &request).await {
+            return Ok(StatusCode::PRECONDITION_REQUIRED);
+        }
+    }
 
     let race = {
         let mut track = TRACK.lock().unwrap();
-        if track.running.is_some() || now() < track.touched_at + ASLEEP_AFTER.as_millis() as u64 {
+        if !ready(&track) {
             return Ok(StatusCode::CONFLICT);
         }
         track.races += 1;
@@ -169,8 +227,17 @@ pub async fn race(request: Request) -> laravel::Result<StatusCode> {
     };
 
     laravel::task::spawn(run(race));
+    rate_limit::hit(&free_key, FREE).await?;
 
     Ok(StatusCode::ACCEPTED)
+}
+
+fn ready(track: &Track) -> bool {
+    track.running.is_none() && now() >= track.touched_at + ASLEEP_AFTER.as_millis() as u64
+}
+
+fn is_ready() -> bool {
+    ready(&TRACK.lock().unwrap())
 }
 
 /// How long one request took until its whole reply was back, or none when it failed.

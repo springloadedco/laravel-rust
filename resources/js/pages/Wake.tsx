@@ -6,12 +6,39 @@ import { track } from '../exhibits/fathom'
 import { count } from '../exhibits/format'
 import { useEventStream } from '../exhibits/useEventStream'
 import { REPOSITORY } from '../game/links'
+import { History, Spread } from '../wake/Charts'
 
 /** One box's part in a race. Times are microseconds, until its whole reply was back. */
 type Lap = { name: string; asleep: number | null; awake: number | null }
 type Race = { number: number; at: number; laps: Lap[]; counted: boolean }
 type Median = { name: string; asleep: number | null; awake: number | null; wakes: number }
-type State = { races: number; asleepAt: number; running: Race | null; recent: Race[]; medians: Median[] }
+/** Each box's wakes from every counted race, in milliseconds, oldest first. */
+type State = { races: number; asleepAt: number; running: Race | null; recent: Race[]; medians: Median[]; samples: Record<string, number[]> }
+
+type Turnstile = { render: (element: HTMLElement, options: object) => string; remove: (id: string) => void }
+declare global {
+    interface Window {
+        turnstile?: Turnstile
+    }
+}
+
+/** Cloudflare's Turnstile script, loaded once, the first time a visitor needs it. */
+let loading: Promise<Turnstile> | null = null
+function loadTurnstile() {
+    loading ??= new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+        script.async = true
+        script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject())
+        script.onerror = () => {
+            loading = null
+            reject()
+        }
+        document.head.append(script)
+    })
+
+    return loading
+}
 
 const BOXES = [
     { name: 'rust', title: 'Laravel Rust', short: 'Rust', runs: 'Its own server, one process' },
@@ -68,8 +95,17 @@ function countdown(millis: number) {
 }
 
 /** The lanes, the button, and the race as it happens. */
-function Track({ state, offset }: { state: State; offset: number }) {
+type Gate = { free: boolean; siteKey: string | null }
+
+function Track({ state, offset, gate }: { state: State; offset: number; gate: Gate }) {
     const [isAsking, setIsAsking] = useState(false)
+    // After a visitor's free race: whether to show Turnstile, and whether they've used up the hour with none to show.
+    const [needsCheck, setNeedsCheck] = useState(!gate.free && gate.siteKey !== null)
+    const [isSpent, setIsSpent] = useState(!gate.free && gate.siteKey === null)
+    const [token, setToken] = useState<string | null>(null)
+    // A new widget for each race, since a token is good for one.
+    const [round, setRound] = useState(0)
+    const widget = useRef<HTMLDivElement>(null)
     // When this page saw the running race start, by its own clock, so its lanes count up from zero.
     const seen = useRef<{ number: number; at: number } | null>(null)
     const running = state.running
@@ -79,15 +115,47 @@ function Track({ state, offset }: { state: State; offset: number }) {
     const now = useNow(offset, running !== null || Date.now() + offset < state.asleepAt)
     const isSleeping = !running && now >= state.asleepAt
 
+    // Turnstile, once this visitor has had their free race, and again after each race it allowed...
+    useEffect(() => {
+        if (!needsCheck || !gate.siteKey || !widget.current) return
+        let id: string | null = null
+        let isCurrent = true
+        loadTurnstile().then((turnstile) => {
+            if (!isCurrent || !widget.current) return
+            id = turnstile.render(widget.current, {
+                sitekey: gate.siteKey,
+                action: 'wake',
+                callback: (said: string) => setToken(said),
+                'expired-callback': () => setToken(null),
+            })
+        })
+
+        return () => {
+            isCurrent = false
+            if (id) window.turnstile?.remove(id)
+        }
+    }, [needsCheck, round, gate.siteKey])
+
     async function wake() {
         setIsAsking(true)
         track('Start a wake race')
         try {
-            await fetch('/api/wake/races', { method: 'POST', headers: { Accept: 'application/json' } })
+            const response = await fetch('/api/wake/races', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ token }),
+            })
+            setToken(null)
+            setRound((round) => round + 1)
+            if (response.status === 202 || response.status === 428) setNeedsCheck(gate.siteKey !== null)
+            if (response.status === 202 && gate.siteKey === null) setIsSpent(true)
+            if (response.status === 429) setIsSpent(true)
         } finally {
             setIsAsking(false)
         }
     }
+
+    const isBlocked = isSpent || (needsCheck && !token)
 
     const elapsed = running && seen.current ? Math.max(0, now - seen.current.at) : 0
     const lanes = BOXES.map((box) => {
@@ -136,17 +204,36 @@ function Track({ state, offset }: { state: State; offset: number }) {
             </ol>
 
             <div className="race-foot">
-                <button className="primary" onClick={wake} disabled={!isSleeping || isAsking} aria-busy={isAsking || running !== null}>
+                <button className="primary" onClick={wake} disabled={!isSleeping || isAsking || isBlocked} aria-busy={isAsking || running !== null}>
                     {running ? 'Waking them…' : 'Wake them all'}
                 </button>
                 <p className="note" aria-live="polite">
                     {running
                         ? 'This server asked all three at the same moment. Each time is until its whole reply was back.'
                         : isSleeping
-                          ? 'All three are asleep. One press wakes them for everyone watching.'
+                          ? isSpent
+                              ? 'All three are asleep. You’ve had your race this hour, so someone else can wake them.'
+                              : needsCheck && !token
+                                ? 'All three are asleep. You’ve had a race, so show you’re a person first.'
+                                : 'All three are asleep. One press wakes them for everyone watching.'
                           : `They fall asleep again in ${countdown(state.asleepAt - now)}. Then anyone can wake them.`}
                 </p>
+                {needsCheck && !isSpent && <div className="turnstile" ref={widget} />}
             </div>
+        </section>
+    )
+}
+
+/** Every counted race's wakes, as a spread and as they came in. */
+function Charts({ state }: { state: State }) {
+    const series = BOXES.map((box) => ({ name: box.name, title: box.title, samples: state.samples[box.name] ?? [] }))
+    if (series.every((one) => one.samples.length === 0)) return null
+
+    return (
+        <section className="charts">
+            <h2>Every race so far</h2>
+            <Spread series={series} />
+            <History series={series} />
         </section>
     )
 }
@@ -234,7 +321,7 @@ function Recent({ state }: { state: State }) {
     )
 }
 
-export default function WakePage({ state: first, now }: { state: State; now: number }) {
+export default function WakePage({ state: first, now, free, siteKey }: { state: State; now: number } & Gate) {
     const [state, setState] = useState(first)
     // How far the server's clock is ahead of this page's.
     const [offset] = useState(() => now - Date.now())
@@ -253,7 +340,8 @@ export default function WakePage({ state: first, now }: { state: State; now: num
                 </p>
             </header>
 
-            <Track state={state} offset={offset} />
+            <Track state={state} offset={offset} gate={{ free, siteKey }} />
+            <Charts state={state} />
             <Results state={state} />
             <Recent state={state} />
 
@@ -261,7 +349,9 @@ export default function WakePage({ state: first, now }: { state: State; now: num
                 The apps answer the same three routes, with no database: <a href={`${REPOSITORY}/tree/main/bench/rust`}>Laravel Rust</a> and{' '}
                 <a href={`${REPOSITORY}/tree/main/bench/php`}>Laravel PHP</a>, which runs twice, on PHP-FPM and on Octane. Each race asks every
                 app for its front page from this server. A race where an app answered in about its awake time, because something else had just
-                woken it, isn’t counted.
+                woken it, isn’t counted. Each time is a whole request: Laravel Cloud holding it while the app wakes, the app answering, and the
+                way back. Laravel’s own benchmark times only the platform restoring the app, from inside Cloud, so its wake times are shorter
+                than these, and the gap between Rust and PHP is a larger share of them.
             </p>
         </ExhibitLayout>
     )
