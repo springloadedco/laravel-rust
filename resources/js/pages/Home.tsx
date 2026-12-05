@@ -18,6 +18,8 @@ type Reading = {
     canvas: { viewers: number; pixelsPlaced: number }
     chess: { moves: number; positions: number }
     cratecraft: { here: number; edits: number }
+    /** Times are microseconds: how long each sleeping app took to answer in the latest counted race. */
+    wake: { races: number; latest: { laps: { name: string; asleep: number | null }[] } | null }
     /** The Laravel Cloud deployment that put this process live: how long it took, and cargo's share. */
     deploy: { number: string; commit: string; seconds: number; compile: number | null } | null
     /** The App cluster's compute, from Laravel Cloud's API. Memory is in MiB. */
@@ -123,7 +125,9 @@ function WhereItRuns({ reading }: { reading: Reading }) {
 type Exhibit = { href: string; surface: string; shows: string; title: string; text: string; now: string; go: string }
 
 function exhibits(reading: Reading): Exhibit[] {
-    const { servers, sand, tag, league, canvas, chess, cratecraft } = reading
+    const { servers, sand, tag, league, canvas, chess, cratecraft, wake } = reading
+    const woke = (name: string) => wake.latest?.laps.find((lap) => lap.name === name)?.asleep ?? null
+    const [rust, php] = [woke('rust'), woke('php')]
 
     return [
         {
@@ -197,6 +201,18 @@ function exhibits(reading: Reading): Exhibit[] {
             title: 'Cratecraft',
             text: 'Build in one world of blocks, and pour sand and water through it. The server and your browser step all million cells with the same Rust.',
             now: `${count(cratecraft.here)} here · ${count(cratecraft.edits)} edits made`,
+        },
+        {
+            href: '/wake',
+            surface: 'surface-energy',
+            go: 'Race',
+            shows: 'Scale to zero',
+            title: 'Wake race',
+            text: 'Three sleeping Laravel apps on $6 boxes, one in Rust and two in PHP. Wake them all at once and see which answers first.',
+            now:
+                rust === null || php === null
+                    ? 'Nobody has raced them yet'
+                    : `Last race: Rust woke in ${count(Math.round(rust / 1000))} ms, PHP in ${count(Math.round(php / 1000))} ms`,
         },
     ]
 }

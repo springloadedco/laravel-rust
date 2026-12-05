@@ -9,6 +9,7 @@ Exhibits built on [Laravel Rust](https://crates.io/crates/laravel-rust) 0.1.1 wi
 - **Pixel canvas** (`/canvas`): a canvas everyone paints on, over server-sent events.
 - **Chess** (`/chess`): play the server, and watch it search beside the same engine in PHP.
 - **Cratecraft** (`/cratecraft`): one world of blocks everyone builds in, with sand and water that fall and flow through it. The server and the page step all million cells with the same Rust.
+- **Wake race** (`/wake`): three sleeping Laravel apps on Laravel Cloud, one in Rust and two in PHP, woken at the same moment by anyone who presses the button.
 
 The gallery at `/` (`src/home.rs`, `resources/js/pages/Home.tsx`) shows a live number from each, on a request that stays open. The running totals, such as servers booted, strokes poured, requests answered, everyone's pixels on the canvas and both games' scores, outlast deploys: `src/snapshot.rs` reads them at boot from the Laravel Cloud Object Storage bucket attached as the `snapshots` disk, and writes them every 30 seconds and as the process stops. Without that disk they start from zero. Links between the pages are Inertia visits, so moving between exhibits doesn't reload the document.
 
@@ -92,6 +93,33 @@ The page compares Rust with PHP as Chess does. `craft/bench/craft.php` is the st
 New worlds have Springloaded's mark, from `resources/springloaded.txt`, standing on either side of the pool, which nobody can take away.
 
 Each address may change about 10 cells a second, 30 at once, and no more sand and water can be placed once an eighth of the world is loose. Every edit goes in a log with a hash of its author's address (never the address). With `CRATECRAFT_TOKEN` set, a bearer of it can read who edited lately at `GET /api/cratecraft/log?minutes=60`, and take back a person's blocks, or everyone's since a time, or start the world afresh, with `POST /api/cratecraft/rollback` and `{"who": "48f3f66b"}`, `{"since": 1796175525}` or `{"reset": true}`. Without the variable both answer 404. The world and the last 20,000 edits are kept in the `snapshots` bucket beside the totals, as `cratecraft/world.bin` and `cratecraft/log.json`, written only when they changed.
+
+## Wake race
+
+Three more apps run on Laravel Cloud beside this one, each the only thing on a Flex box with 1 vCPU and 512 MiB in US East: `bench/rust`, a Laravel Rust app, and `bench/php`, a Laravel PHP app, deployed twice, on PHP-FPM and on Octane. They answer the same three routes with no database: `/` returns a little JSON, `/work` counts the primes below 20,000 with the same loop, and `/memory` reports what the whole container holds, from its cgroup. They hibernate a minute after their last request, so they cost nothing while nobody races them, and push-to-deploy is off for all three.
+
+A race asks every box for `/` at the same moment, from this server, and times each until its whole reply is back; then it asks each three more times awake and keeps the quickest. Only this server asks them, so it knows they're asleep 150 seconds after its last request, and the button waits until then. A race where any box answered within 60 ms of its awake time, because something else had woken it, is listed but left out of the medians. The races, the times behind the medians and when the boxes were last asked are kept with the running totals.
+
+- The race: `src/wake.rs`. The page: `resources/js/pages/Wake.tsx`, `resources/css/wake.css`
+- The apps: `bench/rust`, `bench/php`
+
+Measured from an orb on the US west coast on 5 December 2026, 11 wakes each, all three woken at the same moment every 150 seconds (medians, 95th percentile in brackets). Rust answered first in all 11.
+
+| App                  | Asleep         | Awake  | Waking added   |
+| -------------------- | -------------- | ------ | -------------- |
+| Laravel Rust         | 463 ms (560)   | 111 ms | 353 ms (449)   |
+| Laravel PHP, FPM     | 638 ms (724)   | 137 ms | 500 ms (584)   |
+| Laravel PHP, Octane  | 578 ms (695)   | 134 ms | 446 ms (557)   |
+
+Under load, on copies of the same apps that never slept, from the same orb with `oha`, 30 seconds at each of 64, 256 and 1,024 connections. Requests a second count only 200s, at the best of the three; PHP-FPM answered most of its 1,024-connection runs with 503s.
+
+| App                  | Idle memory | Busiest memory | `/` a second | `/work` a second |
+| -------------------- | ----------- | -------------- | ------------ | ---------------- |
+| Laravel Rust         | 17 MB       | 76 MB          | 6,907, still rising | 934       |
+| Laravel PHP, FPM     | 47 MB       | 143 MB         | 208          | 122              |
+| Laravel PHP, Octane  | 133 MB      | 225 MB         | 816          | 210              |
+
+A Flex 512 MB box costs $0.0089 an hour awake in US East, $6 a month if it never sleeps.
 
 ## Crab Tag
 

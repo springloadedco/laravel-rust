@@ -16,6 +16,7 @@ mod load;
 mod sand;
 mod servers;
 mod snapshot;
+mod wake;
 
 struct HandleInertiaRequests;
 
@@ -42,6 +43,8 @@ fn web(route: &mut Router) {
     route.get("/server", servers::show);
     route.get("/server/life", servers::life);
     route.get("/server/feed", servers::feed);
+    route.get("/wake", wake::show);
+    route.get("/wake/events", wake::events);
 }
 
 fn api(route: &mut Router) {
@@ -52,6 +55,7 @@ fn api(route: &mut Router) {
     route.post("/cratecraft/edits", cratecraft::edit);
     route.get("/cratecraft/log", cratecraft::log);
     route.post("/cratecraft/rollback", cratecraft::rollback);
+    route.post("/wake/races", wake::race);
 }
 
 /// The games' WebSockets run outside the web group, which they don't need.

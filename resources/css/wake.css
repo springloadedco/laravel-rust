@@ -1,0 +1,183 @@
+/*
+  Wake race: three lanes in a block of Energy, one for each sleeping app, and the medians and the
+  latest races under it. The page around them is the exhibits' (exhibits.css).
+*/
+
+.exhibit header + .race {
+    margin-top: 40px;
+}
+
+.race {
+    padding: clamp(20px, 4vw, 40px);
+}
+
+.lanes {
+    display: grid;
+    gap: 20px;
+}
+
+.lanes li {
+    display: grid;
+    grid-template-columns: minmax(0, 15em) minmax(0, 1fr) 8em;
+    align-items: center;
+    gap: 20px;
+}
+
+/* A phone: the name above its bar and time. */
+@media (max-width: 640px) {
+    .lanes li {
+        grid-template-columns: minmax(0, 1fr) 6.5em;
+        gap: 8px 12px;
+    }
+
+    .lane-name {
+        grid-column: 1 / -1;
+    }
+}
+
+.lane-name,
+.lane-time {
+    display: grid;
+}
+
+.lane-name strong {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.lane-name span,
+.lane-time span {
+    font-size: 14px;
+    color: var(--ink-soft);
+}
+
+.lane-time {
+    text-align: right;
+}
+
+.lane-time strong {
+    font-size: clamp(22px, 3vw, 28px);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+}
+
+.lane-bar {
+    height: 28px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+    overflow: hidden;
+}
+
+.lane-bar i {
+    display: block;
+    height: 100%;
+    background: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.lane-bar i.is-done {
+    background: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.lanes .is-first .lane-bar i {
+    background: var(--ink);
+}
+
+.lanes .is-first .lane-time span {
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.lane-time .is-asleep::before {
+    content: 'z ';
+    font-weight: 700;
+}
+
+.race-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    margin-top: 32px;
+}
+
+.race-foot .note {
+    flex: 1 1 18em;
+    color: var(--ink-soft);
+}
+
+.exhibit .race-foot .primary:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.results,
+.recent {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--rule);
+}
+
+.results .note,
+.recent .note {
+    margin-top: 6px;
+}
+
+/* Wide enough for every column on a phone, scrolling sideways when it isn't. */
+.results table {
+    display: block;
+    max-width: 100%;
+    margin-top: 20px;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 15px;
+}
+
+.results :is(th, td) {
+    padding: 10px 24px 10px 0;
+    border-top: 1px solid var(--rule);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.results thead th {
+    border-top: 0;
+    font-weight: 700;
+}
+
+.results tbody th {
+    font-weight: 400;
+    color: var(--ink-soft);
+}
+
+.results td {
+    font-weight: 500;
+}
+
+.recent ol {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+    font-size: 15px;
+}
+
+.recent li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+}
+
+.recent-number {
+    min-width: 4em;
+    color: var(--ink-soft);
+}
+
+.recent-laps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+}
+
+.recent-uncounted {
+    color: var(--ink-soft);
+}
