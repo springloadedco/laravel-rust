@@ -11,7 +11,7 @@ base64 = "0.22"
 chess = { path = "chess" }
 craft-sim = { path = "craft" }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-laravel-rust = { version = "0.1.1", features = ["s3"] }
+laravel-rust = { version = "0.4.0", features = ["s3"] }
 league-sim = { path = "sim" }
 sand-sim = { path = "sand" }
 serde = { version = "1.0.229", features = ["derive"] }
